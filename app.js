@@ -149,7 +149,7 @@ function checklist() {
   ${sec('배송 대기', '상품을 받으면 체크하세요.', l.filter(e => rec(e.id).bought && !rec(e.id).received))}
   ${sec('받음', '체크를 풀면 배송 대기로 돌아갑니다.', l.filter(e => rec(e.id).bought && rec(e.id).received))}` : `<div class="empty" style="margin-top:18px"><p><b>아직 담은 이벤트가 없어요</b></p><p class="sub">홈에서 "담기"를 누르면 여기에 모여요.</p><a class="btn pri" href="#home">이벤트 보러 가기</a></div>`}
   <section class="sheet"><h2>기록 백업</h2><p class="sub">기록은 이 기기의 브라우저에만 저장돼요. 휴대폰을 바꾸거나 브라우저 기록을 지우기 전에 복사해 두세요.</p>
-  <div class="row"><button id="b-copy">백업 복사</button></div><label class="f">백업 붙여넣기<textarea id="b-text"></textarea></label><div class="row"><button id="b-load">불러오기</button></div></section>`;
+  <div class="row"><button id="b-copy">백업 복사</button></div><label class="f">백업 붙여넣기<textarea id="b-text"></textarea></label><div class="row"><button id="b-load">불러오기</button></div></section>${window.pocaStats ? pocaStats.row() : ''}`;
 }
 
 // ---------- 채널 ----------
