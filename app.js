@@ -141,15 +141,14 @@ const sumText = e => e.unit_price_krw == null ? '원화 금액이 확인되지 �
 function checklist() {
   const l = listed().sort(order), known = l.filter(e => e.unit_price_krw != null), sum = a => a.reduce((s, e) => s + e.unit_price_krw * qty(rec(e.id)), 0);
   const item = e => { const r = rec(e.id), late = r.bought && !r.received && r.ship && r.ship < today();
-    return `<div class="item"><input type="checkbox" data-step="${esc(e.id)}" ${r.received ? 'checked' : ''} aria-label="${esc(e.title_version)} ${r.bought ? '받음' : '구매함'}으로 표시"><a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}, ${qty(r)}개${e.unit_price_krw != null ? ', ' + won(e.unit_price_krw * qty(r)) : ', 금액 미확인'}${r.bought && !r.received ? (r.ship ? `<br><span class="${late ? 'hot' : ''}">발송 예정 ${day(r.ship)}${late ? ', 예정일 지남' : ''}</span>` : '<br>발송 예정일 미입력') : ''}</small></a><span class="d ${urgent(e) && !r.bought ? 'hot' : ''}">${r.bought ? '' : dday(e)}</span></div>`; };
+    return `<div class="item"><input type="checkbox" data-step="${esc(e.id)}" ${r.received ? 'checked' : ''} aria-label="${esc(e.title_version)} ${r.bought ? '받음' : '구매함'}으로 표시"><a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}, ${qty(r)}개${e.unit_price_krw != null ? ', ' + won(e.unit_price_krw * qty(r)) : ', 금액 미확인'}${r.bought && !r.received ? (r.ship ? `<br><span class="${late ? 'hot' : ''}">발송 예정 ${day(r.ship)}${late ? ', 예정일 지남' : ''}</span>` : '<br>발송 예정일 미입력') : ''}</small></a>${r.bought ? `<button data-back="${esc(e.id)}" aria-label="${esc(e.title_version)} ${r.received ? '배송 대기로' : '살 것으로'} 되돌리기">되돌리기</button>` : `<span class="d ${urgent(e) ? 'hot' : ''}">${dday(e)}</span>`}</div>`; };
   const sec = (t, h, a) => a.length ? `<section class="sheet"><h2>${t} ${a.length}</h2><p class="sub">${h}</p>${a.map(item).join('')}</section>` : '';
   app.className = 'narrow';
   app.innerHTML = `<h1>내 체크리스트</h1>${l.length ? `<section class="sheet total"><div><p class="sub">예상 지출 합계</p><div class="big">${won(sum(known))}</div></div><p class="sub">구매한 금액 ${won(sum(known.filter(e => rec(e.id).bought)))}<br>배송비 제외${l.length > known.length ? `, 금액 미확인 ${l.length - known.length}건 제외` : ''}</p></section>
-  ${sec('살 것', '구매하면 체크하세요. 배송 대기로 옮겨집니다.', l.filter(e => !rec(e.id).bought))}
-  ${sec('배송 대기', '상품을 받으면 체크하세요.', l.filter(e => rec(e.id).bought && !rec(e.id).received))}
-  ${sec('받음', '체크를 풀면 배송 대기로 돌아갑니다.', l.filter(e => rec(e.id).bought && rec(e.id).received))}` : `<div class="empty" style="margin-top:18px"><p><b>아직 담은 이벤트가 없어요</b></p><p class="sub">홈에서 "담기"를 누르면 여기에 모여요.</p><a class="btn pri" href="#home">이벤트 보러 가기</a></div>`}
-  <section class="sheet"><h2>기록 백업</h2><p class="sub">기록은 이 기기의 브라우저에만 저장돼요. 휴대폰을 바꾸거나 브라우저 기록을 지우기 전에 복사해 두세요.</p>
-  <div class="row"><button id="b-copy">백업 복사</button></div><label class="f">백업 붙여넣기<textarea id="b-text"></textarea></label><div class="row"><button id="b-load">불러오기</button></div></section>${window.pocaStats ? pocaStats.row() : ''}`;
+  ${sec('살 것', '구매하면 체크하세요. 배송 대기로 옮겨져요.', l.filter(e => !rec(e.id).bought))}
+  ${sec('배송 대기', '상품을 받으면 체크하세요. 잘못 옮겼으면 "되돌리기"를 누르세요.', l.filter(e => rec(e.id).bought && !rec(e.id).received))}
+  ${sec('받음', '"되돌리기"를 누르면 배송 대기로 돌아가요.', l.filter(e => rec(e.id).bought && rec(e.id).received))}` : `<div class="empty" style="margin-top:18px"><p><b>아직 담은 이벤트가 없어요</b></p><p class="sub">홈에서 "담기"를 누르면 여기에 모여요.</p><a class="btn pri" href="#home">이벤트 보러 가기</a></div>`}
+  <p class="sub" style="margin-top:14px">담은 이벤트와 구매 기록은 이 기기의 브라우저에만 저장돼요. 브라우저의 사이트 데이터를 지우면 함께 사라져요.</p>${window.pocaStats ? pocaStats.row() : ''}`;
 }
 
 // ---------- 채널 ----------
@@ -252,13 +251,10 @@ app.addEventListener('click', ev => {
   else if (t.id === 'f-reset') { filt = { team: '', type: '', status: 'open' }; query = ''; save('filter.v1', filt); home(); }
   else if (t.id === 'f-all') { filt.status = 'all'; save('filter.v1', filt); home(); }
   else if (t.id === 'r-ics') { const e = find(location.hash.slice(3)); saver.then(s => s({ filename: `pocaradar-${e.id}.ics`, data: ics(e) })).catch(() => toast('파일을 저장하지 못했어요')); }
-  else if (t.id === 'b-copy') copy(JSON.stringify({ app: 'pocaradar', v: 1, checks: mine, events: edits }), '백업을 복사했어요');
-  else if (t.id === 'b-load') {
-    try {
-      const j = JSON.parse($('#b-text').value), obj = x => x && typeof x === 'object' && !Array.isArray(x);
-      if (j.app !== 'pocaradar' || !obj(j.checks) || !obj(j.events) || !Object.entries(j.events).every(([k, e]) => obj(e) && e.id === k && typeof e.title_version === 'string' && [e.end_at, e.start_at, e.announce_at, e.event_at].every(d => d == null || /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(d)))) throw 0;
-      mine = { ...mine, ...j.checks }; edits = { ...edits, ...j.events }; save('checks.v1', mine); save('events.v1', edits); route(); if (storeOk) toast('백업을 불러왔어요');
-    } catch { toast('백업 형식이 맞지 않아요'); }
+  else if (t.dataset.back) {
+    // 한 단계 앞으로: 받음 → 배송 대기 → 살 것. 수량, 발송 예정일, 메모는 그대로 둡니다
+    const id = t.dataset.back, was = rec(id).received;
+    setRec(id, was ? { received: false } : { bought: false }); checklist(); badge(); toast(was ? '배송 대기로 되돌렸어요' : '살 것으로 되돌렸어요');
   }
   else if (t.id === 'm-toggle') { manage = !manage; save('manage.v1', manage); route(); }
   else if (t.id === 'x-copy') copy(JSON.stringify(events(), null, 2), '이벤트 데이터를 복사했어요');
