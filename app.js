@@ -157,7 +157,7 @@ function channels() {
   const miss = e => [['source_url', '원문 링크'], ['perk_summary', '특전'], ['winner_method', '증정 방식'], ['unit_price_krw', '원화 가격'], ['end_at', '마감일']].filter(([k]) => e[k] == null && !(k === 'end_at' && e.end_label) && !(k === 'unit_price_krw' && e.price_label && !/\d/.test(e.price_label))).map(x => x[1]);
   const todo = events().filter(e => isOpen(e) && miss(e).length).sort(order);
   app.className = '';
-  app.innerHTML = `<h1>수집 채널</h1><p class="sub">하루 세 번(10:30, 15:30, 18:30) 확인할 곳이에요. 지금은 자동 수집 없이 직접 확인해서 입력합니다.</p>
+  app.innerHTML = `<h1>수집 채널</h1><p class="sub">하루 두 번(11:30, 18:30) 확인하는 곳이에요. 확인한 이벤트만 올려요.</p>
   ${manage ? `<div class="row"><a class="btn pri" href="#edit-new">이벤트 직접 추가</a><button id="x-copy">이벤트 데이터 복사</button><a class="btn" href="#manage">관리 모드</a></div>` : ''}
   ${manage && todo.length ? `<section class="sheet"><h2>채워야 할 정보 ${todo.length}</h2>${todo.map(e => `<div class="item" style="grid-template-columns:1fr auto"><a href="#edit-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${miss(e).join(', ')}</small></a><a class="btn" href="#edit-${esc(e.id)}">입력</a></div>`).join('')}</section>` : ''}
   <h2>팀별 공지 채널</h2><div class="teams">${D.artists.map(a => `<section class="sheet"><div class="who" style="--c:${a.color}"><i></i><b>${esc(a.name)}</b><small>${esc(a.en)}</small></div><p><b>${esc(a.kind)}</b></p><p>${esc(a.note)}</p><p class="sub">함께 보는 곳: ${a.also.map(esc).join(', ')}</p><a href="https://x.com/${a.x}" target="_blank" rel="noopener">@${a.x}</a></section>`).join('')}</div>
