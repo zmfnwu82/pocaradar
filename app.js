@@ -1,0 +1,293 @@
+{
+const D = window.POCA, $ = s => document.querySelector(s), app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+
+// ---------- 저장소: 이 기기의 브라우저에만 저장됩니다 ----------
+let storeOk = true;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('pocaradar.' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('pocaradar.' + k, JSON.stringify(v)); storeOk = true; } catch { storeOk = false; toast('이 브라우저에서는 저장할 수 없어요'); } };
+let mine = load('checks.v1', {});      // 이벤트별 내 기록
+let edits = load('events.v1', {});     // 직접 입력하거나 수정한 이벤트
+let filt = { team: '', type: '', status: 'open', ...load('filter.v1', {}) };
+
+// ---------- 날짜 (모두 한국 시간 기준) ----------
+const kstNow = () => new Date(Date.now() + 9 * 3600e3);
+const today = () => kstNow().toISOString().slice(0, 10);
+const days = (a, b) => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 864e5);
+const day = s => { const d = new Date(s.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})${s.length > 10 ? ' ' + s.slice(11, 16) : ''}`; };
+const won = n => n.toLocaleString('ko-KR') + '원';
+
+// ---------- 이벤트 ----------
+// 한 줄 주의사항이 생기기 전에 저장한 수정본은, 주의사항 원문이 그대로일 때만 기본 요약을 씁니다
+const withShort = e => { if ('warn_short' in e) return e; const b = D.events.find(x => x.id === e.id); return { ...e, warn_short: b && b.warn_note === e.warn_note ? b.warn_short : null }; };
+const events = () => { const m = new Map(D.events.map(e => [e.id, e])); for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
+const find = id => events().find(e => e.id === id);
+const team = id => D.artists.find(a => a.id === id) || { name: id, color: '#555', ink: '#fff' };
+const isOpen = e => {
+  if (e.status === 'closed') return false;
+  if (!e.end_at) return true;
+  return e.end_at.length > 10 ? kstNow().toISOString().slice(0, 16) <= e.end_at.slice(0, 16) : today() <= e.end_at;
+};
+const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진/.test(e.end_label || '소진') ? '소진 시' : '진행 중') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
+const urgent = e => isOpen(e) && e.end_at && days(today(), e.end_at) <= 1;
+const order = (a, b) => isOpen(b) - isOpen(a) || (isOpen(a) ? (a.end_at || '9999').localeCompare(b.end_at || '9999') : (b.end_at || b.announce_at || '').localeCompare(a.end_at || a.announce_at || ''));
+const price = e => e.unit_price_krw === 0 ? '무료' : e.price_label || (e.unit_price_krw ? won(e.unit_price_krw) : '');
+// 확인된 원화 금액이거나 "매장별로 다름" 같은 안내 문구면 그대로, 그 밖의 금액 표기는 미확인으로 봅니다
+const priceOk = e => e.unit_price_krw != null || !!e.price_label && !/미확인/.test(e.price_label) && (!/\d/.test(e.price_label) || /\d\s*원/.test(e.price_label) && !/[$¥€]/.test(e.price_label));
+const deadline = e => e.end_at ? day(e.end_at) + (e.end_at.length > 10 ? '' : ', 시각 미확인') : e.end_label || '';
+
+const rec = id => mine[id] || {};
+const setRec = (id, p) => { mine[id] = { ...rec(id), ...p }; save('checks.v1', mine); badge(); };
+const listed = () => events().filter(e => rec(e.id).saved || rec(e.id).bought);
+
+// ---------- 카드 그림: 사진 대신 팀 컬러, 팀 이니셜, 유형 도형 ----------
+const ART = {
+  '럭드': '<g transform="translate(8 -9) rotate(-12 66 74) scale(.94)"><path d="M26 50h82v14a9 9 0 0 0 0 18v14H26V82a9 9 0 0 0 0-18z" fill="#fff"/><path d="M84 54v40" stroke="#2b0f1c" stroke-width="3" stroke-dasharray="5 5"/><path d="M58 57l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#2b0f1c"/></g>',
+  '미공포': '<rect x="42" y="36" width="44" height="66" rx="5" fill="#fff" opacity=".45" transform="rotate(12 64 69)"/><rect x="36" y="38" width="44" height="66" rx="5" fill="#fff" opacity=".92" transform="rotate(-7 58 71)"/><path d="M58 55l5 11 12 1-9 8 3 12-11-6-10 6 2-12-9-8 12-1z" fill="#2b0f1c"/>',
+  '팬싸': '<rect x="44" y="30" width="46" height="82" rx="9" fill="#2b0f1c"/><rect x="49" y="37" width="36" height="62" rx="3" fill="#fff"/><circle cx="67" cy="61" r="10" fill="#2b0f1c" opacity=".35"/><path d="M50 98c0-24 34-24 34 0z" fill="#2b0f1c" opacity=".35"/>',
+  '시즌그리팅': '<rect x="32" y="42" width="64" height="58" rx="6" fill="#fff"/><path d="M32 58V48a6 6 0 0 1 6-6h52a6 6 0 0 1 6 6v10z" fill="#2b0f1c"/><g stroke="#2b0f1c" stroke-width="4" stroke-linecap="round"><path d="M46 36v11M64 36v11M82 36v11"/></g><g fill="#2b0f1c" opacity=".4"><circle cx="46" cy="70" r="4"/><circle cx="64" cy="70" r="4"/><circle cx="82" cy="70" r="4"/><circle cx="46" cy="86" r="4"/><circle cx="64" cy="86" r="4"/></g>',
+  '팝업': '<path d="M34 66h62v38H34z" fill="#fff"/><path d="M30 46h70l6 22H24z" fill="#2b0f1c"/><rect x="56" y="78" width="20" height="26" fill="#2b0f1c" opacity=".4"/>',
+  '기타 특전': '<rect x="36" y="58" width="60" height="44" rx="4" fill="#fff"/><rect x="32" y="48" width="68" height="16" rx="4" fill="#2b0f1c"/><path d="M61 48h10v54H61z" fill="#2b0f1c"/><path d="M66 48c-26-4-22-26-8-20 6 3 8 12 8 20 0-8 2-17 8-20 14-6 18 16-8 20z" fill="none" stroke="#fff" stroke-width="5"/>'
+};
+const face = e => { const a = team(e.artist); return `<span class="face" style="--c:${esc(a.color)};--ci:${esc(a.ink)}"><span class="mark" aria-hidden="true">${esc(a.mark || a.name.slice(0, 1))}</span><span class="t">${esc(a.name)}</span><svg viewBox="22 24 90 92" aria-hidden="true">${ART[e.event_type] || ART['기타 특전']}</svg></span>`; };
+const dbadge = e => `<span class="d ${isOpen(e) && !e.end_at ? 'sm' : ''}">${dday(e)}</span>`;
+const inkOf = e => `style="--ci:${esc(team(e.artist).ink)}"`;
+const card = e => { const on = !!(rec(e.id).saved || rec(e.id).bought); return `<li class="slot ${isOpen(e) ? '' : 'off'}"><a class="load" href="#e-${esc(e.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${esc(e.store)}</span>${priceOk(e) ? `<span class="won">${esc(price(e))}</span>` : '<span class="ask">가격 확인 필요</span>'}${e.warn_short ? `<span class="warn">${esc(e.warn_short)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${dbadge(e)}<button class="keep" data-keep="${esc(e.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button></div></li>`; };
+
+// ---------- 화면 ① 홈 ----------
+let query = '';
+const flat = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
+const hit = e => { const a = team(e.artist), t = [e.title_version, a.name, a.en, e.store].map(flat).join('\n'); return query.split(/\s+/).every(w => t.includes(flat(w))); };
+const inStatus = e => filt.status === 'all' || isOpen(e) === (filt.status === 'open');
+function home() {
+  const all = events();
+  app.className = '';
+  const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+  app.innerHTML = `<div class="top"><div><h1>포카레이더</h1><p class="tag">공식 포토카드 이벤트만 모아요</p><p class="sub">진행 중 ${all.filter(isOpen).length}건. ${day(D.updated_at)} 확인 자료</p></div><input id="f-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="이벤트, 팀, 판매처 검색" aria-label="이벤트, 팀, 판매처 검색" value="${esc(query)}"></div>
+  <div class="chips" role="group" aria-label="팀">${[{ id: '', name: '전체' }, ...D.artists].map(a => `<button data-team="${a.id}" aria-pressed="${filt.team === a.id}">${esc(a.name)}</button>`).join('')}</div>
+  <div class="bar"><select id="f-type" aria-label="유형">${opt('', '모든 유형', filt.type)}${D.event_types.map(t => opt(t, t, filt.type)).join('')}</select>
+  <select id="f-status" aria-label="진행 상태">${opt('open', '진행 중', filt.status)}${opt('closed', '마감', filt.status)}${opt('all', '진행 중 + 마감', filt.status)}</select></div>
+  <div id="list"></div>`;
+  drawList();
+}
+// 검색할 때는 목록만 다시 그립니다. 입력칸까지 새로 그리면 한글 조합이 끊깁니다
+function drawList() {
+  const found = events().filter(e => (!filt.team || e.artist === filt.team) && (!filt.type || e.event_type === filt.type) && hit(e)), list = found.filter(inStatus).sort(order);
+  const sec = (t, l) => l.length ? `<section><h2>${t} <small>${l.length}건</small></h2><ul class="binder">${l.map(card).join('')}</ul></section>` : '';
+  $('#list').innerHTML = list.length ? sec('마감 임박', list.filter(e => isOpen(e) && e.end_at)) + sec('상시·소진 시까지', list.filter(e => isOpen(e) && !e.end_at)) + sec('마감된 이벤트', list.filter(e => !isOpen(e)))
+    : `<div class="empty"><p><b>조건에 맞는 이벤트가 없어요</b></p>${found.length ? `<p class="sub">${filt.status === 'open' ? '마감된' : '진행 중인'} 이벤트에는 ${found.length}건 있어요.</p>` : ''}<div class="row">${found.length ? '<button id="f-all">모두 보기</button>' : ''}<button id="f-reset">검색과 필터 초기화</button></div></div>`;
+}
+
+// ---------- 화면 ② 상세 ----------
+const val = v => v ? esc(v) : '<span class="none">미확인</span>';
+const gcal = e => {
+  // 마감 전날 일정으로 등록: 캘린더 앱의 기본 알림이 울립니다
+  const c = s => s.replaceAll('-', ''), d1 = new Date(Date.parse(e.end_at.slice(0, 10)) - 864e5).toISOString().slice(0, 10);
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `[내일 마감] ${team(e.artist).name} ${e.title_version}`, dates: `${c(d1)}T200000/${c(d1)}T203000`, ctz: 'Asia/Seoul', details: `${e.store}, 마감 ${deadline(e)}${e.source_url ? '\n' + e.source_url : ''}` });
+  return 'https://calendar.google.com/calendar/render?' + q;
+};
+// 기간 전체를 담은 .ics. 시각이 있으면 UTC로, 날짜만 있으면 종일 일정으로 넣습니다
+function ics(e) {
+  const timed = e.end_at.length > 10, from = e.start_at || e.end_at.slice(0, 10);
+  const utc = s => new Date(Date.parse((s.length > 10 ? s : s + 'T00:00') + ':00+09:00')).toISOString().replace(/[-:]|\.\d+/g, '');
+  const date = (s, add = 0) => new Date(Date.parse(s.slice(0, 10)) + add * 864e5).toISOString().slice(0, 10).replaceAll('-', '');
+  const txt = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'), src = safeUrl(e.source_url) || safeUrl(e.buy_url), enc = new TextEncoder();
+  const fold = l => { let o = '', n = 0; for (const c of l) { const b = enc.encode(c).length; if (n + b > 74) { o += '\r\n '; n = 1; } o += c; n += b; } return o; };
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PocaRadar//KO', 'BEGIN:VEVENT', `UID:${e.id}@pocaradar`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    ...(timed ? [`DTSTART:${utc(from)}`, `DTEND:${utc(e.end_at)}`] : [`DTSTART;VALUE=DATE:${date(from)}`, `DTEND;VALUE=DATE:${date(e.end_at, 1)}`]),
+    `SUMMARY:${txt(`${team(e.artist).name} ${e.title_version}`)}`, `LOCATION:${txt(e.store)}`, `DESCRIPTION:${txt(`마감 ${deadline(e)}${e.perk_summary ? '\n특전: ' + e.perk_summary : ''}${e.warn_note ? '\n주의: ' + e.warn_note : ''}${src ? '\n' + src : ''}`)}`, ...(src ? [`URL:${src}`] : []),
+    'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${txt(`내일 마감: ${e.title_version}`)}`, 'TRIGGER;RELATED=END:-P1D', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
+}
+// claude.ai 안에서는 파일 저장을 앱에 맡기고, 직접 올린 주소에서는 브라우저가 바로 내려받습니다
+const saver = window.claude ? Promise.resolve(window.claude.use?.('downloads')).then(d => d && (f => d.save(f))).catch(() => null) : Promise.resolve(({ filename, data }) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar;charset=utf-8' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+});
+function detail(id) {
+  const e = find(id); if (!e) return missing();
+  const a = team(e.artist), r = rec(id), src = safeUrl(e.source_url), buy = safeUrl(e.buy_url);
+  const canAlarm = isOpen(e) && e.end_at && days(today(), e.end_at) >= 1;
+  app.className = 'mid';
+  app.innerHTML = `<a class="btn" href="#home">홈으로</a>
+  <div class="hero"><div class="load slot">${face(e)}<div class="head" ${inkOf(e)}>${dbadge(e)}</div></div><div><p class="sub">${esc(a.name)}, ${esc(e.event_type)}</p><h1>${esc(e.title_version)}</h1><p><b>${esc(e.store)}</b></p><p class="${urgent(e) ? 'hot' : ''}"><b>${isOpen(e) ? '마감 ' + (esc(deadline(e)) || '미확인') : '마감됨'}</b></p></div></div>
+  ${e.warn_note ? `<div class="alert"><b>구매 전 확인</b><br>${esc(e.warn_note)}</div>` : ''}
+  <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">원문 공지 열기</a>` : a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
+  ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
+  <div class="cols"><div><section class="sheet"><h2>내 구매·발송 기록</h2>
+  <label class="ck"><input type="checkbox" id="r-saved" ${r.saved || r.bought ? 'checked' : ''}>체크리스트에 담기</label>
+  <label class="ck"><input type="checkbox" id="r-bought" ${r.bought ? 'checked' : ''}>구매함</label>
+  <label class="ck"><input type="checkbox" id="r-received" ${r.received ? 'checked' : ''}>상품 받음</label>
+  <div class="two"><label class="f">수량<input id="r-qty" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.qty || 1)}"></label><label class="f">발송 예정일<input id="r-ship" type="date" value="${esc(r.ship)}"></label></div>
+  <label class="f">주문번호<input id="r-order" autocomplete="off" value="${esc(r.order)}"></label>
+  <label class="f">메모<textarea id="r-memo">${esc(r.memo)}</textarea></label>
+  <p class="sub" id="r-sum">${sumText(e)}</p></section>
+  ${isOpen(e) ? `<section class="sheet"><h2>마감 알림과 캘린더</h2>${canAlarm ? `<label class="ck"><input type="checkbox" id="r-alarm" ${r.alarm ? 'checked' : ''}>마감 하루 전부터 앱을 열 때 알려주기</label><p class="sub">앱을 닫아 두면 울리지 않아요. 휴대폰 알림이 필요하면 캘린더에 넣어 두세요.</p>` : ''}${e.end_at ? `<div class="row">${canAlarm ? `<a class="btn" href="${esc(gcal(e))}" target="_blank" rel="noopener">구글 캘린더에 추가</a>` : ''}<button id="r-ics" hidden>캘린더 파일(.ics) 받기</button></div><p class="sub" id="r-noics" hidden>이 화면에서는 .ics 파일을 받을 수 없어요. ${canAlarm ? '휴대폰에서는 위의 구글 캘린더 버튼을 쓰거나, ' : ''}컴퓨터에서 claude.ai에 로그인한 뒤 받아 주세요.</p>` : '<p class="sub">종료일이 정해지지 않아 캘린더에는 넣을 수 없어요.</p>'}</section>` : ''}</div>
+  <div><section class="sheet"><h2>이벤트 정보</h2><dl>
+  <dt>기간</dt><dd>${e.start_at || e.end_at ? `${e.start_at ? day(e.start_at) : '시작일 미확인'} ~ ${esc(deadline(e)) || '미확인'}` : val(e.end_label)}</dd>
+  ${e.announce_at ? `<dt>당첨 발표</dt><dd>${day(e.announce_at)}</dd>` : ''}
+  ${e.event_at ? `<dt>행사 일시</dt><dd>${day(e.event_at)}</dd>` : ''}
+  <dt>가격</dt><dd>${priceOk(e) ? esc(price(e)) : `<span class="ask">가격 확인 필요</span><p class="sub">${src || buy ? `<a href="${esc(src || buy)}" target="_blank" rel="noopener">${src ? '공식 공지' : '구매처'}</a>에서 가격을 확인하세요.` : '판매처에서 가격을 확인하세요.'}</p>`}</dd><dt>특전</dt><dd>${val(e.perk_summary)}</dd>
+  <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? val('') : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
+  <dt>진행 장소</dt><dd>${val(e.mode)}</dd><dt>발송 안내</dt><dd>${val(e.default_ship_info)}</dd>
+  <dt>마지막 확인</dt><dd>${e.last_verified_at ? day(e.last_verified_at) : val('')}</dd></dl>
+  <div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div></section></div></div>`;
+  saver.then(s => { const b = $(s ? '#r-ics' : '#r-noics'); if (b) b.hidden = false; });
+}
+const qty = r => Math.max(1, Math.min(999, parseInt(r.qty) || 1));
+const sumText = e => e.unit_price_krw == null ? '원화 금액이 확인되지 않아 합계에서 빠져요.' : `${won(e.unit_price_krw)} × ${qty(rec(e.id))} = ${won(e.unit_price_krw * qty(rec(e.id)))} (배송비 제외)`;
+
+// ---------- 화면 ③ 체크리스트 ----------
+function checklist() {
+  const l = listed().sort(order), known = l.filter(e => e.unit_price_krw != null), sum = a => a.reduce((s, e) => s + e.unit_price_krw * qty(rec(e.id)), 0);
+  const item = e => { const r = rec(e.id), late = r.bought && !r.received && r.ship && r.ship < today();
+    return `<div class="item"><input type="checkbox" data-step="${esc(e.id)}" ${r.received ? 'checked' : ''} aria-label="${esc(e.title_version)} ${r.bought ? '받음' : '구매함'}으로 표시"><a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}, ${qty(r)}개${e.unit_price_krw != null ? ', ' + won(e.unit_price_krw * qty(r)) : ', 금액 미확인'}${r.bought && !r.received ? (r.ship ? `<br><span class="${late ? 'hot' : ''}">발송 예정 ${day(r.ship)}${late ? ', 예정일 지남' : ''}</span>` : '<br>발송 예정일 미입력') : ''}</small></a><span class="d ${urgent(e) && !r.bought ? 'hot' : ''}">${r.bought ? '' : dday(e)}</span></div>`; };
+  const sec = (t, h, a) => a.length ? `<section class="sheet"><h2>${t} ${a.length}</h2><p class="sub">${h}</p>${a.map(item).join('')}</section>` : '';
+  app.className = 'narrow';
+  app.innerHTML = `<h1>내 체크리스트</h1>${l.length ? `<section class="sheet total"><div><p class="sub">예상 지출 합계</p><div class="big">${won(sum(known))}</div></div><p class="sub">구매한 금액 ${won(sum(known.filter(e => rec(e.id).bought)))}<br>배송비 제외${l.length > known.length ? `, 금액 미확인 ${l.length - known.length}건 제외` : ''}</p></section>
+  ${sec('살 것', '구매하면 체크하세요. 배송 대기로 옮겨집니다.', l.filter(e => !rec(e.id).bought))}
+  ${sec('배송 대기', '상품을 받으면 체크하세요.', l.filter(e => rec(e.id).bought && !rec(e.id).received))}
+  ${sec('받음', '체크를 풀면 배송 대기로 돌아갑니다.', l.filter(e => rec(e.id).bought && rec(e.id).received))}` : `<div class="empty" style="margin-top:18px"><p><b>아직 담은 이벤트가 없어요</b></p><p class="sub">홈에서 "담기"를 누르면 여기에 모여요.</p><a class="btn pri" href="#home">이벤트 보러 가기</a></div>`}
+  <section class="sheet"><h2>기록 백업</h2><p class="sub">기록은 이 기기의 브라우저에만 저장돼요. 휴대폰을 바꾸거나 브라우저 기록을 지우기 전에 복사해 두세요.</p>
+  <div class="row"><button id="b-copy">백업 복사</button></div><label class="f">백업 붙여넣기<textarea id="b-text"></textarea></label><div class="row"><button id="b-load">불러오기</button></div></section>`;
+}
+
+// ---------- 채널 ----------
+function channels() {
+  const miss = e => [['source_url', '원문 링크'], ['perk_summary', '특전'], ['winner_method', '증정 방식'], ['unit_price_krw', '원화 가격'], ['end_at', '마감일']].filter(([k]) => e[k] == null && !(k === 'end_at' && e.end_label) && !(k === 'unit_price_krw' && e.price_label && !/\d/.test(e.price_label))).map(x => x[1]);
+  const todo = events().filter(e => isOpen(e) && miss(e).length).sort(order);
+  app.className = '';
+  app.innerHTML = `<h1>수집 채널</h1><p class="sub">하루 세 번(10:30, 15:30, 18:30) 확인할 곳이에요. 지금은 자동 수집 없이 직접 확인해서 입력합니다.</p>
+  <div class="row"><a class="btn pri" href="#edit-new">이벤트 직접 추가</a><button id="x-copy">이벤트 데이터 복사</button></div>
+  ${todo.length ? `<section class="sheet"><h2>채워야 할 정보 ${todo.length}</h2>${todo.map(e => `<div class="item" style="grid-template-columns:1fr auto"><a href="#edit-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${miss(e).join(', ')}</small></a><a class="btn" href="#edit-${esc(e.id)}">입력</a></div>`).join('')}</section>` : ''}
+  <h2>팀별 공지 채널</h2><div class="teams">${D.artists.map(a => `<section class="sheet"><div class="who" style="--c:${a.color}"><i></i><b>${esc(a.name)}</b><small>${esc(a.en)}</small></div><p><b>${esc(a.kind)}</b></p><p>${esc(a.note)}</p><p class="sub">함께 보는 곳: ${a.also.map(esc).join(', ')}</p><a href="https://x.com/${a.x}" target="_blank" rel="noopener">@${a.x}</a></section>`).join('')}</div>
+  <h2>감시 판매처 ${D.stores.reduce((n, g) => n + g.items.length, 0)}곳</h2><section class="sheet">${D.stores.map(g => `<p><b>${g.group}</b></p><div class="stores">${g.items.map(s => s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.name)}</a>` : `<span class="wait">${esc(s.name)} <small>주소 입력 대기</small></span>`).join('')}</div>`).join('')}</section>`;
+}
+
+// ---------- 이벤트 입력·수정 ----------
+const CHECKS = ['포스터의 날짜와 시간을 다시 읽었어요', '통화 기호($/₩)가 맞는지 봤어요', '선착순·추첨·전원 증정을 구분했어요', '세트 구매 시 중복 여부를 봤어요', '취소·환불 제한 조건을 봤어요'];
+const FIELDS = ['artist', 'event_type', 'title_version', 'store', 'end_date', 'end_time', 'end_label', 'start_at', 'announce_at', 'event_at', 'status', 'winner_method', 'mode', 'no_duplicate', 'price_label', 'unit_price_krw', 'perk_summary', 'source_url', 'buy_url', 'default_ship_info', 'warn_short', 'warn_note'];
+const draftKey = id => 'pocaradar.draft.' + id;
+const tri = v => v == null || v === '' ? '' : v === 'na' ? 'na' : v ? 'yes' : 'no';
+function edit(id) {
+  const old = id === 'new' ? null : find(id); if (id !== 'new' && !old) return missing();
+  const v = old ? { ...old, end_date: old.end_at?.slice(0, 10), end_time: old.end_at?.slice(11, 16), start_at: old.start_at?.slice(0, 10), announce_at: old.announce_at?.slice(0, 10), event_at: old.event_at?.slice(0, 10), no_duplicate: tri(old.no_duplicate) } : { artist: D.artists[0].id, event_type: '럭드', status: 'open' };
+  try { Object.assign(v, JSON.parse(sessionStorage.getItem(draftKey(id)))); } catch { }
+  const inp = (k, t, x = '') => `<label class="f">${t}<input id="i-${k}" value="${esc(v[k])}" ${x}></label>`;
+  const sel = (k, t, o) => `<label class="f">${t}<select id="i-${k}">${o.map(([a, b]) => `<option value="${esc(a)}" ${String(v[k] ?? '') === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>`;
+  const same = a => a.map(x => [x, x]), unk = ['', '미확인'];
+  app.className = 'narrow';
+  app.innerHTML = `<a class="btn" href="${old ? '#e-' + esc(id) : '#channels'}">돌아가기</a><h1 style="margin-top:14px">${old ? '이벤트 수정' : '이벤트 추가'}</h1><p class="sub">모르는 칸은 비워 두세요. "미확인"으로 표시돼요. 저장한 내용은 이 기기에서만 보여요.</p>
+  <form id="ed" data-id="${esc(id)}" novalidate><section class="sheet"><div class="two">${sel('artist', '팀', D.artists.map(a => [a.id, a.name]))}${sel('event_type', '유형', same(D.event_types))}</div>
+  ${inp('title_version', '이벤트 이름 (필수)', 'autocomplete="off"')}${inp('store', '판매처 (필수)', 'list="stores" autocomplete="off"')}<datalist id="stores">${D.stores.flatMap(g => g.items).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
+  <div class="two">${inp('end_date', '마감일', 'type="date"')}${inp('end_time', '마감 시각', 'type="time"')}${inp('start_at', '시작일', 'type="date"')}${inp('announce_at', '당첨 발표일', 'type="date"')}${inp('event_at', '행사일', 'type="date"')}</div>
+  ${inp('end_label', '마감일이 없을 때 안내', 'placeholder="예: 소진 시 마감"')}${sel('status', '상태', [['open', '진행 중 (마감일이 지나면 자동 마감)'], ['closed', '마감']])}</section>
+  <section class="sheet"><h2>가격과 특전</h2><div class="two">${inp('price_label', '가격 표시', 'placeholder="예: 8,900원"')}${inp('unit_price_krw', '1개 가격 (원)', 'type="number" inputmode="numeric" min="0"')}</div>
+  ${inp('perk_summary', '특전 요약', 'placeholder="예: 포토카드 7종 중 1종 랜덤"')}<div class="two">${sel('winner_method', '증정 방식', [unk, ...same(['전원', '추첨', '선착순'])])}${sel('no_duplicate', '세트 중복', [unk, ['yes', '중복 없음'], ['no', '중복될 수 있음'], ['na', '해당 없음']])}</div>${sel('mode', '진행 장소', [unk, ...same(['온라인', '오프라인', '온·오프라인'])])}</section>
+  <section class="sheet"><h2>링크와 안내</h2>${inp('source_url', '원문 공지 주소', 'type="url" placeholder="https://"')}${inp('buy_url', '구매처 주소', 'type="url" placeholder="https://"')}${inp('default_ship_info', '발송 안내')}${inp('warn_short', '카드에 보일 한 줄 주의사항', 'maxlength="30" placeholder="예: 1인 1회 제한"')}${inp('warn_note', '주의사항 전체')}</section>
+  <section class="sheet"><h2>게시 전 검수</h2>${CHECKS.map((c, i) => `<label class="ck"><input type="checkbox" id="q-${i}" ${v['q' + i] ? 'checked' : ''}>${c}</label>`).join('')}<p class="sub">다섯 개를 모두 체크하면 "마지막 확인" 날짜가 오늘로 바뀌어요.</p></section>
+  <div id="ed-warn"></div><div class="row"><button class="pri" id="ed-save">저장</button>${edits[id] ? `<button type="button" id="ed-del">${D.events.some(e => e.id === id) ? '원래 정보로 되돌리기' : '이벤트 삭제'}</button>` : ''}</div></form>`;
+  warnForm();
+}
+const formVals = () => { const o = {}; for (const k of FIELDS) o[k] = $('#i-' + k).value.trim(); CHECKS.forEach((_, i) => o['q' + i] = $('#q-' + i).checked); return o; };
+function review(o, id) {
+  const err = [], warn = [], text = [o.title_version, o.perk_summary, o.warn_note, o.price_label].join(' ').toLowerCase();
+  if (!o.title_version) err.push('이벤트 이름을 입력하세요.');
+  if (!o.store) err.push('판매처를 입력하세요.');
+  for (const [k, t] of [['source_url', '원문 공지'], ['buy_url', '구매처']]) if (o[k] && !safeUrl(o[k])) err.push(`${t} 주소는 https://로 시작해야 해요.`);
+  if (o.unit_price_krw && !(Number.isInteger(+o.unit_price_krw) && +o.unit_price_krw >= 0)) err.push('1개 가격은 0 이상의 정수로 입력하세요.');
+  if (o.end_time && !o.end_date) err.push('마감 시각을 넣으려면 마감일도 필요해요.');
+  if (o.start_at && o.end_date && o.start_at > o.end_date) err.push('시작일이 마감일보다 늦어요.');
+  const spam = D.spam_words.filter(w => text.includes(w)); if (spam.length) warn.push(`개인 거래 글일 수 있어요: ${spam.join(', ')}`);
+  if (/[$]|usd|달러/i.test(o.price_label)) warn.push('가격에 달러 표기가 있어요. 원화 금액이 맞는지 확인하세요.');
+  const num = (o.price_label.match(/^[₩\s]*([\d,]+)\s*원?$/) || [])[1]; if (num && o.unit_price_krw && +num.replaceAll(',', '') !== +o.unit_price_krw) warn.push('가격 표시와 1개 가격이 서로 달라요.');
+  if (o.end_date) { const dup = events().find(e => e.id !== id && e.artist === o.artist && e.store === o.store && e.end_at?.slice(0, 10) === o.end_date); if (dup) warn.push(`팀·판매처·마감일이 같은 이벤트가 있어요: ${dup.title_version}`); }
+  return { err, warn };
+}
+function warnForm(showErr) {
+  const o = formVals(), { err, warn } = review(o, $('#ed').dataset.id), l = [...(showErr ? err : []), ...warn];
+  $('#ed-warn').innerHTML = l.length ? `<div class="alert" role="alert">${l.map(esc).join('<br>')}</div>` : ''; return !err.length;
+}
+function saveForm() {
+  if (!warnForm(true)) return $('#ed-warn').scrollIntoView({ block: 'center' });
+  const key = $('#ed').dataset.id, o = formVals(), id = key === 'new' ? 'u-' + Date.now().toString(36) : key, b3 = v => v === '' ? null : v === 'na' ? 'na' : v === 'yes';
+  const e = { ...(find(id) || { id, last_verified_at: null }) };
+  for (const k of FIELDS) if (!/^end_(date|time)$/.test(k) && !(/^(start|announce|event)_at$/.test(k) && o[k] && e[k]?.slice(0, 10) === o[k])) e[k] = o[k] || null; // 날짜를 안 바꿨으면 원래 시각을 지킵니다
+  Object.assign(e, { end_at: o.end_date ? o.end_date + (o.end_time ? 'T' + o.end_time : '') : null, unit_price_krw: o.unit_price_krw === '' ? null : +o.unit_price_krw, no_duplicate: b3(o.no_duplicate) });
+  if (CHECKS.every((_, i) => o['q' + i])) e.last_verified_at = today();
+  edits[id] = e; save('events.v1', edits); dropDraft(key); if (storeOk) toast('저장했어요'); location.hash = 'e-' + id;
+}
+const dropDraft = id => { try { sessionStorage.removeItem(draftKey(id)); } catch { } };
+
+// ---------- 공통 ----------
+function missing() { app.className = 'narrow'; app.innerHTML = '<div class="empty"><p><b>이벤트를 찾을 수 없어요</b></p><a class="btn" href="#home">홈으로</a></div>'; }
+let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); }
+function badge() {
+  $('#count').textContent = listed().filter(e => !rec(e.id).received).length || '';
+  const n = events().filter(e => rec(e.id).alarm && !rec(e.id).bought && urgent(e));
+  $('#notice').innerHTML = n.map(e => `<a href="#e-${esc(e.id)}">${days(today(), e.end_at) ? '내일' : '오늘'} 마감: ${esc(team(e.artist).name)} ${esc(e.title_version)}</a>`).join('<br>');
+}
+function route(top = true) {
+  const h = location.hash.slice(1) || 'home';
+  if (h.startsWith('e-')) detail(h.slice(2)); else if (h.startsWith('edit-')) edit(h.slice(5)); else ({ checklist, channels })[h] ? ({ checklist, channels })[h]() : home();
+  const tab = h === 'checklist' || h === 'channels' ? h : h.startsWith('edit-') ? 'channels' : 'home';
+  document.querySelectorAll('#tabs a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  badge(); if (top) scrollTo(0, 0);
+}
+async function copy(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('복사하지 못했어요'); } }
+
+app.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.keep) {
+    const id = t.dataset.keep, r = rec(id);
+    if (r.bought) return toast('구매한 이벤트예요. 상세 화면에서 바꿀 수 있어요');
+    setRec(id, { saved: !r.saved }); t.setAttribute('aria-pressed', !r.saved); t.textContent = r.saved ? '담기' : '담음';
+  } else if ('team' in t.dataset) { const x = $('.chips').scrollLeft; filt.team = t.dataset.team; save('filter.v1', filt); home(); $('.chips').scrollLeft = x; }
+  else if (t.id === 'f-reset') { filt = { team: '', type: '', status: 'open' }; query = ''; save('filter.v1', filt); home(); }
+  else if (t.id === 'f-all') { filt.status = 'all'; save('filter.v1', filt); home(); }
+  else if (t.id === 'r-ics') { const e = find(location.hash.slice(3)); saver.then(s => s({ filename: `pocaradar-${e.id}.ics`, data: ics(e) })).catch(() => toast('파일을 저장하지 못했어요')); }
+  else if (t.id === 'b-copy') copy(JSON.stringify({ app: 'pocaradar', v: 1, checks: mine, events: edits }), '백업을 복사했어요');
+  else if (t.id === 'b-load') {
+    try {
+      const j = JSON.parse($('#b-text').value), obj = x => x && typeof x === 'object' && !Array.isArray(x);
+      if (j.app !== 'pocaradar' || !obj(j.checks) || !obj(j.events) || !Object.entries(j.events).every(([k, e]) => obj(e) && e.id === k && typeof e.title_version === 'string' && [e.end_at, e.start_at, e.announce_at, e.event_at].every(d => d == null || /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(d)))) throw 0;
+      mine = { ...mine, ...j.checks }; edits = { ...edits, ...j.events }; save('checks.v1', mine); save('events.v1', edits); route(); if (storeOk) toast('백업을 불러왔어요');
+    } catch { toast('백업 형식이 맞지 않아요'); }
+  }
+  else if (t.id === 'x-copy') copy(JSON.stringify(events(), null, 2), '이벤트 데이터를 복사했어요');
+  else if (t.id === 'ed-del') {
+    if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = '한 번 더 누르면 실행돼요'; return; }
+    const id = $('#ed').dataset.id; delete edits[id]; save('events.v1', edits); dropDraft(id); location.hash = find(id) ? 'e-' + id : 'channels';
+  }
+});
+app.addEventListener('submit', ev => { ev.preventDefault(); saveForm(); });
+app.addEventListener('input', ev => {
+  const t = ev.target, h = location.hash.slice(1);
+  if (t.id === 'f-q') { query = t.value.trim(); return drawList(); }
+  if (t.closest('#ed')) { try { sessionStorage.setItem(draftKey($('#ed').dataset.id), JSON.stringify(formVals())); } catch { } warnForm(); return; }
+  if (h.startsWith('e-') && t.id.startsWith('r-') && t.type !== 'checkbox') { const id = h.slice(2), k = t.id.slice(2); setRec(id, { [k]: k === 'qty' ? qty({ qty: t.value }) : t.value }); $('#r-sum').textContent = sumText(find(id)); }
+});
+app.addEventListener('change', ev => {
+  const t = ev.target, h = location.hash.slice(1);
+  if (t.id === 'f-q') return;
+  if (t.id.startsWith('f-')) { filt[t.id.slice(2)] = t.type === 'checkbox' ? t.checked : t.value; save('filter.v1', filt); home(); $('#' + t.id).focus(); }
+  else if (t.id === 'r-qty') t.value = qty({ qty: t.value });
+  else if (t.id.startsWith('r-') && t.type === 'checkbox') {
+    const k = t.id.slice(2), on = t.checked, id = h.slice(2);
+    // 단계가 서로 어긋나지 않게 맞춥니다: 받음 → 구매함 → 담음
+    setRec(id, k === 'received' ? (on ? { received: true, bought: true, saved: true } : { received: false }) : k === 'bought' ? (on ? { bought: true, saved: true } : { bought: false, received: false }) : k === 'saved' ? (on ? { saved: true } : { saved: false, bought: false, received: false }) : { alarm: on });
+    const r = rec(id); for (const x of ['saved', 'bought', 'received']) $('#r-' + x).checked = !!r[x];
+  } else if (t.dataset.step) { const r = rec(t.dataset.step); setRec(t.dataset.step, r.bought ? { received: t.checked } : { bought: true, saved: true }); toast(!r.bought ? '배송 대기로 옮겼어요' : t.checked ? '받음으로 옮겼어요' : '배송 대기로 되돌렸어요'); checklist(); }
+});
+addEventListener('hashchange', () => route());
+// 켜 둔 채 날짜가 바뀌면 D-day를 새로 계산합니다
+let seen = today();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && seen !== today()) { seen = today(); if (!location.hash.startsWith('#edit-')) route(false); } });
+route();
+
+// 직접 호스팅할 때만 홈 화면 설치(PWA)를 켭니다
+if (!window.claude && location.protocol === 'https:' || location.hostname === 'localhost') {
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);
+  const i = document.createElement('link'); i.rel = 'apple-touch-icon'; i.href = 'icon-192.png'; document.head.append(i);
+  navigator.serviceWorker?.register('sw.js').catch(() => { });
+}
+}
