@@ -36,7 +36,7 @@ if (GA_ID && location.hostname === HOST) {
   };
   const stop = () => {
     window['ga-disable-' + GA_ID] = true; last = '';
-    for (const c of document.cookie.split('; ')) if (c.startsWith('_ga')) document.cookie = `${c.split('=')[0]}=; Max-Age=0; Path=${PATH}`;
+    for (const c of document.cookie.split('; ')) if (c.startsWith('_ga')) for (const p of ['/', PATH]) for (const d of ['', '; Domain=' + HOST]) document.cookie = `${c.split('=')[0]}=; Max-Age=0; Path=${p}${d}`;
   };
   const label = () => choice === 'yes' ? '방문 통계 끄기' : '방문 통계 허용하기';
   const set = v => {
