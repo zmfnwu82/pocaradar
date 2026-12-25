@@ -163,8 +163,8 @@ function askDelete(a) {
   d.addEventListener('click', ev => {
     if (ev.target.closest('[data-yes]')) {
       for (const e of a) { delete mine[e.id]; picked.delete(e.id); }
-      save('checks.v1', mine); badge(); checklist(); if (storeOk) toast(`${a.length}개를 삭제했어요`); d.close();
-    } else if (ev.target === d || ev.target.closest('[data-no]')) d.close();   // 바깥을 눌러도 취소
+      save('checks.v1', mine); badge(); checklist(); d.close(); d.remove(); if (storeOk) toast(`${a.length}개를 삭제했어요`);
+    } else if (ev.target === d || ev.target.closest('[data-no]')) { d.close(); d.remove(); }   // 바깥을 눌러도 취소
   });
   d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal();
