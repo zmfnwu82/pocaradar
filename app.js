@@ -153,9 +153,23 @@ function showPicked() {
     a.checked = n === all.length; a.indeterminate = n > 0 && n < all.length;
     box.querySelector('.n').textContent = n ? `${n}개 선택` : '';
     box.querySelectorAll('[data-move],[data-del]').forEach(b => { b.disabled = !n; });
-    const d = box.querySelector('[data-del]'); d.textContent = '삭제'; delete d.dataset.sure;
   }
 }
+// 수량과 메모까지 지워지고 되살릴 수 없어서 팝업창으로 확인합니다
+function askDelete(a) {
+  const d = document.createElement('dialog'); d.id = 'ask-del'; d.setAttribute('aria-labelledby', 'ask-h');
+  d.innerHTML = `<h2 id="ask-h">${a.length}개를 삭제할까요?</h2><ul>${a.slice(0, 3).map(e => `<li>${esc(team(e.artist).name)} ${esc(e.title_version)}</li>`).join('')}${a.length > 3 ? `<li>외 ${a.length - 3}개</li>` : ''}</ul>
+  <p class="sub">수량, 발송 예정일, 메모도 함께 지워지고 되살릴 수 없어요.</p><div class="row"><button data-no autofocus>취소</button><button class="del" data-yes>삭제</button></div>`;
+  d.addEventListener('click', ev => {
+    if (ev.target.closest('[data-yes]')) {
+      for (const e of a) { delete mine[e.id]; picked.delete(e.id); }
+      save('checks.v1', mine); badge(); checklist(); if (storeOk) toast(`${a.length}개를 삭제했어요`); d.close();
+    } else if (ev.target === d || ev.target.closest('[data-no]')) d.close();   // 바깥을 눌러도 취소
+  });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+}
+addEventListener('hashchange', () => $('#ask-del')?.close());
 function checklist() {
   const l = listed().sort(order), known = l.filter(e => e.unit_price_krw != null), sum = a => a.reduce((s, e) => s + e.unit_price_krw * qty(rec(e.id)), 0);
   const item = e => { const r = rec(e.id), late = r.bought && !r.received && r.ship && r.ship < today();
@@ -279,11 +293,7 @@ app.addEventListener('click', ev => {
     checklist(); toast(`${a.length}개를 "${STEPS[to].name}"${to === 'ship' ? '로' : '으로'} 옮겼어요`);
   }
   else if ('del' in t.dataset) {
-    // 수량과 메모까지 지워지고 되살릴 수 없어서 한 번 더 확인합니다
-    const a = inStep(t.closest('[data-sec]').dataset.sec).filter(e => picked.has(e.id));
-    if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = `${a.length}개 삭제?`; toast('메모까지 지워져요. 한 번 더 누르면 삭제돼요'); return; }
-    for (const e of a) { delete mine[e.id]; picked.delete(e.id); }
-    save('checks.v1', mine); badge(); checklist(); if (storeOk) toast(`${a.length}개를 삭제했어요`);
+    askDelete(inStep(t.closest('[data-sec]').dataset.sec).filter(e => picked.has(e.id)));
   }
   else if (t.id === 'm-toggle') { manage = !manage; save('manage.v1', manage); route(); }
   else if (t.id === 'x-copy') copy(JSON.stringify(events(), null, 2), '이벤트 데이터를 복사했어요');
