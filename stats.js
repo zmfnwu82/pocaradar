@@ -15,7 +15,8 @@ if (GA_ID && location.hostname === HOST) {
   const gtag = function () { dataLayer.push(arguments); };
   const view = () => {
     const s = screen(); if (choice !== 'yes' || s === last) return; last = s;
-    gtag('event', 'page_view', { page_location: `https://${HOST}${PATH}${s}`, page_title: s });
+    const p = { page_location: `https://${HOST}${PATH}${s}`, page_title: s };
+    gtag('set', p); gtag('event', 'page_view', p);
   };
   const start = () => {
     if (get('pocaradar.manage.v1') === 'true') return;    // 관리 모드를 켠 기기는 세지 않습니다
@@ -23,8 +24,12 @@ if (GA_ID && location.hostname === HOST) {
     if (!started) {
       started = true; window.dataLayer = window.dataLayer || [];
       gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      // 구글 태그가 첫 화면 조회를 스스로 한 번 보냅니다. 그 전에 주소와 제목을 화면 이름으로 바꿔 두고, 첫 화면은 따로 보내지 않습니다
+      last = screen();
+      const base = { page_location: `https://${HOST}${PATH}${last}`, page_title: last, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_path: PATH, cookie_expires: 180 * 86400 };
+      gtag('set', base);
       gtag('js', new Date());
-      gtag('config', GA_ID, { send_page_view: false, page_location: `https://${HOST}${PATH}${screen()}`, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_path: PATH, cookie_expires: 180 * 86400 });
+      gtag('config', GA_ID, { ...base, send_page_view: false });
       const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.append(s);
     }
     view();
