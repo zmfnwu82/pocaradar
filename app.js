@@ -152,7 +152,8 @@ function showPicked() {
     const all = box.querySelectorAll('[data-pick]'), n = [...all].filter(c => c.checked).length, a = box.querySelector('[data-all]');
     a.checked = n === all.length; a.indeterminate = n > 0 && n < all.length;
     box.querySelector('.n').textContent = n ? `${n}개 선택` : '';
-    box.querySelectorAll('[data-move]').forEach(b => { b.disabled = !n; });
+    box.querySelectorAll('[data-move],[data-del]').forEach(b => { b.disabled = !n; });
+    const d = box.querySelector('[data-del]'); d.textContent = '삭제'; delete d.dataset.sure;
   }
 }
 function checklist() {
@@ -161,7 +162,7 @@ function checklist() {
     return `<div class="item"><input type="checkbox" data-pick="${esc(e.id)}" ${picked.has(e.id) ? 'checked' : ''} aria-label="${esc(team(e.artist).name)} ${esc(e.title_version)} 선택"><a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}, ${qty(r)}개${e.unit_price_krw != null ? ', ' + won(e.unit_price_krw * qty(r)) : ', 금액 미확인'}${r.bought && !r.received ? (r.ship ? `<br><span class="${late ? 'hot' : ''}">발송 예정 ${day(r.ship)}${late ? ', 예정일 지남' : ''}</span>` : '<br>발송 예정일 미입력') : ''}</small></a><span class="d ${urgent(e) && !r.bought ? 'hot' : ''}">${r.bought ? '' : dday(e)}</span></div>`; };
   const sec = (k, h) => { const s = STEPS[k], a = l.filter(e => stepOf(e) === k); return a.length ? `<section class="sheet" data-sec="${k}"><h2>${s.name} ${a.length}</h2><p class="sub">${h}</p>
   <div class="pickbar"><label class="ck"><input type="checkbox" data-all="${k}">전체 선택</label><span class="n sub" role="status"></span></div>${a.map(item).join('')}
-  <div class="row">${s.back ? `<button data-move="${s.back}" disabled>되돌리기</button>` : ''}${s.next ? `<button class="pri" data-move="${s.next[0]}" disabled>${s.next[1]}</button>` : ''}</div></section>` : ''; };
+  <div class="row"><button data-del disabled>삭제</button>${s.back ? `<button data-move="${s.back}" disabled>되돌리기</button>` : ''}${s.next ? `<button class="pri" data-move="${s.next[0]}" disabled>${s.next[1]}</button>` : ''}</div></section>` : ''; };
   app.className = 'narrow';
   app.innerHTML = `<h1>내 체크리스트</h1>${l.length ? `<section class="sheet total"><div><p class="sub">예상 지출 합계</p><div class="big">${won(sum(known))}</div></div><p class="sub">구매한 금액 ${won(sum(known.filter(e => rec(e.id).bought)))}<br>배송비 제외${l.length > known.length ? `, 금액 미확인 ${l.length - known.length}건 제외` : ''}</p></section>
   ${sec('buy', '산 것을 고르고 "구매했어요"를 누르세요.')}
@@ -276,6 +277,13 @@ app.addEventListener('click', ev => {
     const to = t.dataset.move, a = inStep(t.closest('[data-sec]').dataset.sec).filter(e => picked.has(e.id));
     for (const e of a) { setRec(e.id, { saved: true, bought: to !== 'buy', received: to === 'got' }); picked.delete(e.id); }
     checklist(); toast(`${a.length}개를 "${STEPS[to].name}"${to === 'ship' ? '로' : '으로'} 옮겼어요`);
+  }
+  else if ('del' in t.dataset) {
+    // 수량과 메모까지 지워지고 되살릴 수 없어서 한 번 더 확인합니다
+    const a = inStep(t.closest('[data-sec]').dataset.sec).filter(e => picked.has(e.id));
+    if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = `${a.length}개 삭제?`; toast('메모까지 지워져요. 한 번 더 누르면 삭제돼요'); return; }
+    for (const e of a) { delete mine[e.id]; picked.delete(e.id); }
+    save('checks.v1', mine); badge(); checklist(); if (storeOk) toast(`${a.length}개를 삭제했어요`);
   }
   else if (t.id === 'm-toggle') { manage = !manage; save('manage.v1', manage); route(); }
   else if (t.id === 'x-copy') copy(JSON.stringify(events(), null, 2), '이벤트 데이터를 복사했어요');
