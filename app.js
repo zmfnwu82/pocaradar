@@ -9,6 +9,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem('pocaradar
 const save = (k, v) => { try { localStorage.setItem('pocaradar.' + k, JSON.stringify(v)); storeOk = true; } catch { storeOk = false; toast('이 브라우저에서는 저장할 수 없어요'); } };
 let mine = load('checks.v1', {});      // 이벤트별 내 기록
 let edits = load('events.v1', {});     // 직접 입력하거나 수정한 이벤트
+let manage = load('manage.v1', false) === true; // 관리 모드(#manage): 켠 기기에서만 입력·수정 화면과 수정본이 보입니다
 let filt = { team: '', type: '', status: 'open', ...load('filter.v1', {}) };
 
 // ---------- 날짜 (모두 한국 시간 기준) ----------
@@ -21,7 +22,7 @@ const won = n => n.toLocaleString('ko-KR') + '원';
 // ---------- 이벤트 ----------
 // 한 줄 주의사항이 생기기 전에 저장한 수정본은, 주의사항 원문이 그대로일 때만 기본 요약을 씁니다
 const withShort = e => { if ('warn_short' in e) return e; const b = D.events.find(x => x.id === e.id); return { ...e, warn_short: b && b.warn_note === e.warn_note ? b.warn_short : null }; };
-const events = () => { const m = new Map(D.events.map(e => [e.id, e])); for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
+const events = () => { const m = new Map(D.events.map(e => [e.id, e])); if (manage) for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
 const find = id => events().find(e => e.id === id);
 const team = id => D.artists.find(a => a.id === id) || { name: id, color: '#555', ink: '#fff' };
 const isOpen = e => {
@@ -130,7 +131,7 @@ function detail(id) {
   <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? val('') : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
   <dt>진행 장소</dt><dd>${val(e.mode)}</dd><dt>발송 안내</dt><dd>${val(e.default_ship_info)}</dd>
   <dt>마지막 확인</dt><dd>${e.last_verified_at ? day(e.last_verified_at) : val('')}</dd></dl>
-  <div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div></section></div></div>`;
+  ${manage ? `<div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div>` : ''}</section></div></div>`;
   saver.then(s => { const b = $(s ? '#r-ics' : '#r-noics'); if (b) b.hidden = false; });
 }
 const qty = r => Math.max(1, Math.min(999, parseInt(r.qty) || 1));
@@ -157,8 +158,8 @@ function channels() {
   const todo = events().filter(e => isOpen(e) && miss(e).length).sort(order);
   app.className = '';
   app.innerHTML = `<h1>수집 채널</h1><p class="sub">하루 세 번(10:30, 15:30, 18:30) 확인할 곳이에요. 지금은 자동 수집 없이 직접 확인해서 입력합니다.</p>
-  <div class="row"><a class="btn pri" href="#edit-new">이벤트 직접 추가</a><button id="x-copy">이벤트 데이터 복사</button></div>
-  ${todo.length ? `<section class="sheet"><h2>채워야 할 정보 ${todo.length}</h2>${todo.map(e => `<div class="item" style="grid-template-columns:1fr auto"><a href="#edit-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${miss(e).join(', ')}</small></a><a class="btn" href="#edit-${esc(e.id)}">입력</a></div>`).join('')}</section>` : ''}
+  ${manage ? `<div class="row"><a class="btn pri" href="#edit-new">이벤트 직접 추가</a><button id="x-copy">이벤트 데이터 복사</button><a class="btn" href="#manage">관리 모드</a></div>` : ''}
+  ${manage && todo.length ? `<section class="sheet"><h2>채워야 할 정보 ${todo.length}</h2>${todo.map(e => `<div class="item" style="grid-template-columns:1fr auto"><a href="#edit-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${miss(e).join(', ')}</small></a><a class="btn" href="#edit-${esc(e.id)}">입력</a></div>`).join('')}</section>` : ''}
   <h2>팀별 공지 채널</h2><div class="teams">${D.artists.map(a => `<section class="sheet"><div class="who" style="--c:${a.color}"><i></i><b>${esc(a.name)}</b><small>${esc(a.en)}</small></div><p><b>${esc(a.kind)}</b></p><p>${esc(a.note)}</p><p class="sub">함께 보는 곳: ${a.also.map(esc).join(', ')}</p><a href="https://x.com/${a.x}" target="_blank" rel="noopener">@${a.x}</a></section>`).join('')}</div>
   <h2>감시 판매처 ${D.stores.reduce((n, g) => n + g.items.length, 0)}곳</h2><section class="sheet">${D.stores.map(g => `<p><b>${g.group}</b></p><div class="stores">${g.items.map(s => s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.name)}</a>` : `<span class="wait">${esc(s.name)} <small>주소 입력 대기</small></span>`).join('')}</div>`).join('')}</section>`;
 }
@@ -219,6 +220,12 @@ function saveForm() {
 const dropDraft = id => { try { sessionStorage.removeItem(draftKey(id)); } catch { } };
 
 // ---------- 공통 ----------
+// ---------- 관리 모드 ----------
+function managePage() {
+  app.className = 'narrow';
+  app.innerHTML = `<h1>관리 모드</h1><section class="sheet"><p><b>지금 ${manage ? '켜져' : '꺼져'} 있어요</b></p><p class="sub">켜면 이 기기에서 이벤트를 추가하고 수정할 수 있어요. 고친 내용은 이 기기에서만 보이고, 다른 사람의 화면은 바뀌지 않아요. 끄면 고친 내용은 보관된 채 숨겨지고 원래 정보가 보여요.</p>
+  <div class="row"><button class="pri" id="m-toggle">${manage ? '관리 모드 끄기' : '관리 모드 켜기'}</button><a class="btn" href="#channels">채널로 가기</a></div></section>`;
+}
 function missing() { app.className = 'narrow'; app.innerHTML = '<div class="empty"><p><b>이벤트를 찾을 수 없어요</b></p><a class="btn" href="#home">홈으로</a></div>'; }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); }
 function badge() {
@@ -228,8 +235,8 @@ function badge() {
 }
 function route(top = true) {
   const h = location.hash.slice(1) || 'home';
-  if (h.startsWith('e-')) detail(h.slice(2)); else if (h.startsWith('edit-')) edit(h.slice(5)); else ({ checklist, channels })[h] ? ({ checklist, channels })[h]() : home();
-  const tab = h === 'checklist' || h === 'channels' ? h : h.startsWith('edit-') ? 'channels' : 'home';
+  if (h.startsWith('e-')) detail(h.slice(2)); else if (h.startsWith('edit-')) manage ? edit(h.slice(5)) : missing(); else if (h === 'manage') managePage(); else ({ checklist, channels })[h] ? ({ checklist, channels })[h]() : home();
+  const tab = h === 'checklist' || h === 'channels' ? h : h.startsWith('edit-') || h === 'manage' ? 'channels' : 'home';
   document.querySelectorAll('#tabs a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   badge(); if (top) scrollTo(0, 0);
 }
@@ -253,6 +260,7 @@ app.addEventListener('click', ev => {
       mine = { ...mine, ...j.checks }; edits = { ...edits, ...j.events }; save('checks.v1', mine); save('events.v1', edits); route(); if (storeOk) toast('백업을 불러왔어요');
     } catch { toast('백업 형식이 맞지 않아요'); }
   }
+  else if (t.id === 'm-toggle') { manage = !manage; save('manage.v1', manage); route(); }
   else if (t.id === 'x-copy') copy(JSON.stringify(events(), null, 2), '이벤트 데이터를 복사했어요');
   else if (t.id === 'ed-del') {
     if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = '한 번 더 누르면 실행돼요'; return; }
