@@ -25,7 +25,7 @@ const withShort = e => {
   const b = D.events.find(x => x.id === e.id), o = { ...e };
   if (!('warn_short' in e)) o.warn_short = b && b.warn_note === e.warn_note ? b.warn_short : null;
   if (!('photo_short' in e)) o.photo_short = b && b.perk_summary === e.perk_summary ? b.photo_short : null;
-  for (const k of ['exclude_reason', 'group', 'source_label']) if (b?.[k] && !(k in e)) o[k] = b[k];
+  for (const k of ['exclude_reason', 'check_reason', 'group', 'source_label']) if (b?.[k] && !(k in e)) o[k] = b[k];
   return o;
 };
 const events = () => { const m = new Map(D.events.map(e => [e.id, e])); if (manage) for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
@@ -40,6 +40,12 @@ const isOpen = e => {
 const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진/.test(e.end_label || '') ? '소진 시' : '') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
 const SOON = 7;                         // 마감 임박: 오늘부터 7일 안
 const soon = e => isOpen(e) && !!e.end_at && days(today(), e.end_at) <= SOON;
+// 종료일도 "소진 시" 안내도 없는 이벤트
+const noEnd = e => isOpen(e) && !e.end_at && !/소진/.test(e.end_label || '');
+// 확인 필요: 판매 여부를 다시 봐야 하는 이벤트. 종료일이 없으면 마지막 확인 후 30일이 지났을 때 자동으로 들어갑니다
+const STALE = 30;
+const stale = e => isOpen(e) && (!!e.check_reason || !e.end_at && !!e.last_verified_at && days(e.last_verified_at.slice(0, 10), today()) > STALE);
+const staleWhy = e => e.check_reason || `마지막 확인(${day(e.last_verified_at)}) 후 ${STALE}일이 지났어요`;
 const urgent = e => isOpen(e) && e.end_at && days(today(), e.end_at) <= 1;
 const order = (a, b) => isOpen(b) - isOpen(a) || (isOpen(a) ? (a.end_at || '9999').localeCompare(b.end_at || '9999') : (b.end_at || b.announce_at || '').localeCompare(a.end_at || a.announce_at || ''));
 const price = e => e.unit_price_krw === 0 ? '무료' : e.price_label || (e.unit_price_krw ? won(e.unit_price_krw) : '');
@@ -74,17 +80,22 @@ const perkLine = e => e.photo_short ? `<span class="perk">${esc(e.photo_short)}<
 const card = e => {
   const g = sellers(e), many = g.length > 1, on = g.some(kept), open = isOpen(e), to = g.find(kept) || g[0];
   const ps = g.map(x => x.unit_price_krw), vary = many && ps.some(p => p !== ps[0]), warn = many ? D.groups?.[e.group]?.warn_short : e.warn_short;
-  // 여유 있음·소진 시까지 섹션에서는 "소진 시"만 배지로 붙이고, 먼 마감일은 글로 적습니다
-  const b = !open || soon(e) ? dbadge(e) : !e.end_at && g.every(x => dday(x)) ? dbadge(e) : '';
-  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : open && !e.end_at && !b && e.end_label && !/종료일/.test(warn || '') && g.every(x => !x.end_at) ? `<span>${esc(e.end_label)}</span>` : ''}${warn ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
+  // 날짜가 있으면 D-day, 모든 판매처가 소진 시 종료면 "소진 시"를 붙입니다. 종료 조건이 판매처마다 다르면 따로 알려줍니다
+  const b = !open || e.end_at || g.every(x => dday(x)) ? dbadge(e) : '', mixed = open && new Set(g.map(x => x.end_at || (noEnd(x) ? '' : '소진'))).size > 1;
+  const tag = !open ? '' : `${g.every(noEnd) ? '<span class="noend">종료일 미안내</span>' : ''}${mixed ? '<span class="noend">판매처별 상태 다름</span>' : ''}`;
+  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(tag && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
 
 // ---------- 화면 ① 홈 ----------
 let query = '';
 const flat = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
-const hit = e => { const a = team(e.artist), t = [e.title_version, a.name, a.en, e.store].map(flat).join('\n'); return query.split(/\s+/).every(w => t.includes(flat(w))); };
+// 유형은 줄임말과 풀어 쓴 말 둘 다로 찾을 수 있습니다
+const ALIAS = { '럭드': '럭키드로우', '미공포': '미공개포카', '팬싸': '팬사인회', '시즌그리팅': '시그' };
+const typeWords = e => e.event_type + ' ' + (ALIAS[e.event_type] || '') + (secret(e) ? ' 미공포' : '');
+const hit = e => { const a = team(e.artist), t = [e.title_version, a.name, a.en, e.store, typeWords(e)].map(flat).join('\n'); return query.split(/\s+/).every(w => t.includes(flat(w))); };
 // 럭드나 팬싸라도 미공개 포토카드를 주면 "미공포"로 찾을 때 함께 나옵니다
-const ofType = e => !filt.type || e.event_type === filt.type || filt.type === '미공포' && /미공개[^,.+]*포토카드/.test(e.perk_summary || '');
+const secret = e => /미공개[^,.+]*포토카드/.test(e.perk_summary || '');
+const ofType = e => !filt.type || e.event_type === filt.type || filt.type === '미공포' && secret(e);
 const inStatus = e => filt.status === 'all' || isOpen(e) === (filt.status === 'open');
 function home() {
   app.className = '';
@@ -106,10 +117,13 @@ function drawList() {
   const found = events().filter(e => (!filt.gender || team(e.artist).gender === filt.gender) && (!filt.team || e.artist === filt.team) && ofType(e) && hit(e));
   const seen = new Set(), one = e => { const k = e.group ? e.group + isOpen(e) : e.id; return !seen.has(k) && seen.add(k); };
   const cards = found.filter(e => !e.exclude_reason).sort(order).filter(one), list = cards.filter(inStatus), cand = found.filter(e => e.exclude_reason && inStatus(e)).sort(order);
-  const n = list.filter(isOpen).length, m = list.length - n;
-  $('#f-sum').textContent = (filt.status === 'open' ? `진행 중 ${n}건.` : filt.status === 'closed' ? `마감 ${m}건.` : `진행 중 ${n}건, 마감 ${m}건.`);
-  const sec = (t, l) => l.length ? `<section><h2>${t} <small>${l.length}건</small></h2><ul class="binder">${l.map(card).join('')}</ul></section>` : '';
-  $('#list').innerHTML = (list.length ? sec('마감 임박', list.filter(soon)) + sec('여유 있음·소진 시까지', list.filter(e => isOpen(e) && !soon(e))) + sec('마감된 이벤트', list.filter(e => !isOpen(e)))
+  // 묶인 판매처가 모두 확인 필요이거나 종료일이 없을 때만 그 칸으로 셉니다
+  const all = (e, f) => sellers(e).every(f), chk = list.filter(e => all(e, stale)), live = list.filter(e => isOpen(e) && !chk.includes(e));
+  const und = live.filter(e => all(e, noEnd)).length, m = list.filter(e => !isOpen(e)).length, narrowed = query.trim() || filt.gender || filt.team || filt.type;
+  const parts = [filt.status !== 'closed' && `진행 중 ${live.length - und}건`, und && `종료일 미안내 ${und}건`, chk.length && `확인 필요 ${chk.length}건`, filt.status !== 'open' && `마감 ${m}건`].filter(Boolean);
+  $('#f-sum').textContent = narrowed ? `${query.trim() ? '검색' : '필터'} 결과 ${list.length}건${filt.status === 'closed' ? ' (마감)' : ''}.` : parts.join(' · ') + '.';
+  const sec = (t, rule, l) => l.length ? `<section><h2>${t} <small>${l.length}건</small>${rule ? `<small class="rule">${rule}</small>` : ''}</h2><ul class="binder">${l.map(card).join('')}</ul></section>` : '';
+  $('#list').innerHTML = (list.length ? sec('마감 임박', `${SOON}일 이내 마감`, live.filter(soon)) + sec('여유 있음·소진 시까지', `마감까지 ${SOON + 1}일 이상 남았거나, 소진 시 종료 또는 종료일 미안내`, live.filter(e => !soon(e))) + sec('마감된 이벤트', '', list.filter(e => !isOpen(e))) + sec('확인 필요', `지금도 주는지 확인되지 않았거나, 종료일 없이 마지막 확인 후 ${STALE}일이 지난 이벤트`, chk)
     : `<div class="empty"><p><b>조건에 맞는 이벤트가 없어요</b></p>${cards.length ? `<p class="sub">${filt.status === 'open' ? '마감된' : '진행 중인'} 이벤트에는 ${cards.length}건 있어요.</p>` : filt.team && !events().some(e => e.artist === filt.team) ? `<p class="sub">공식 페이지에서 확인된 ${esc(team(filt.team).name)} 이벤트가 아직 없어요. 나오면 바로 올릴게요.</p>` : ''}<div class="row">${cards.length ? '<button id="f-all">모두 보기</button>' : ''}<button id="f-reset">검색과 필터 초기화</button></div></div>`)
     + (cand.length ? `<section class="sheet cand" id="cand"><h2>제외 후보 <small>${cand.length}건</small></h2><p class="sub">최종 보상이 포토카드인지 애매해서 이벤트 목록과 건수에서 뺀 항목이에요.</p>${cand.map(e => `<a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}${e.end_at ? `, ${esc(day(e.end_at))} 마감` : ''}</small><span>${esc(e.exclude_reason)}</span></a>`).join('')}</section>` : '');
 }
@@ -145,8 +159,9 @@ function detail(id) {
   const canAlarm = isOpen(e) && e.end_at && days(today(), e.end_at) >= 1;
   app.className = 'mid';
   app.innerHTML = `<a class="btn" href="#home">홈으로</a>
-  <div class="hero"><div class="load slot">${face(e)}<div class="head" ${inkOf(e)}>${dbadge(e)}</div></div><div><p class="sub">${esc(a.name)}, ${esc(e.event_type)}</p><h1>${esc(e.title_version)}</h1><p><b>${esc(e.store)}</b>${many ? ` <small>판매처 ${g.length}곳 중 하나</small>` : ''}</p><p class="${urgent(e) ? 'hot' : ''}"><b>${isOpen(e) ? e.end_at ? '마감 ' + esc(deadline(e)) : esc(e.end_label || '종료일 미확인') : '마감됨'}</b></p></div></div>
+  <div class="hero"><div class="load slot">${face(e)}<div class="head" ${inkOf(e)}>${dbadge(e)}</div></div><div><p class="sub">${esc(a.name)}, ${esc(e.event_type)}</p><h1>${esc(e.title_version)}</h1><p><b>${esc(e.store)}</b>${many ? ` <small>판매처 ${g.length}곳 중 하나</small>` : ''}</p><p class="${urgent(e) ? 'hot' : ''}"><b>${isOpen(e) ? e.end_at ? '마감 ' + esc(deadline(e)) : esc(e.end_label || '종료일 미안내') : '마감됨'}</b>${isOpen(e) && !e.end_at && e.last_verified_at ? ` <small>${day(e.last_verified_at)} 마지막 확인</small>` : ''}</p></div></div>
   ${e.exclude_reason ? `<div class="alert"><b>제외 후보</b><br>${esc(e.exclude_reason)}</div>` : ''}
+  ${stale(e) ? `<div class="alert"><b>확인 필요</b><br>${esc(staleWhy(e))}</div>` : ''}
   ${e.warn_note ? `<div class="alert"><b>구매 전 확인</b><br>${esc(e.warn_note)}</div>` : ''}
   <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">${esc(e.source_label || '공식 안내 열기')}</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
   ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
@@ -167,7 +182,7 @@ function detail(id) {
   ${e.announce_at ? `<dt>당첨 발표일</dt><dd>${day(e.announce_at)}</dd>` : ''}
   ${e.event_at ? `<dt>행사 일시</dt><dd>${day(e.event_at)}</dd>` : ''}
   <dt>가격</dt><dd>${priceOk(e) ? esc(price(e)) : `${askPrice}<p class="sub">${e.price_note ? esc(e.price_note) : src || buy ? `<a href="${esc(src || buy)}" target="_blank" rel="noopener">${src ? '공식 공지' : '구매처'}</a>에서 가격을 확인하세요.` : '판매처에서 가격을 확인하세요.'}</p>`}</dd><dt>특전</dt><dd>${e.perk_summary ? esc(e.perk_summary) : '<span class="ask">보상 확인 필요</span>'}</dd>
-  <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? val('') : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
+  <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? '<span class="ask">확인 필요</span><p class="sub">판매처 안내에 중복 여부가 없어요.</p>' : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
   <dt>진행 장소</dt><dd>${val(e.mode)}</dd><dt>발송 안내</dt><dd>${val(e.default_ship_info)}</dd>
   <dt>마지막 확인</dt><dd>${e.last_verified_at ? day(e.last_verified_at) : val('')}</dd></dl>
   ${manage ? `<div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div>` : ''}</section>

@@ -97,3 +97,6 @@ button:disabled{opacity:.45;cursor:default}
 @media(min-width:768px){main{padding-inline:28px}.chipbox{margin-inline:-28px}.chips{padding-inline:28px;flex-wrap:wrap;overflow:visible}.chipbox .more{display:none}.teams{grid-template-columns:repeat(3,minmax(0,1fr))}.binder{grid-template-columns:repeat(auto-fill,minmax(164px,1fr))}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:220px 1fr;gap:26px}.even{align-items:stretch}.even>div{display:flex;flex-direction:column}.even .sheet:first-child{flex:1;display:flex;flex-direction:column}.even .memo{flex:1;display:flex;flex-direction:column}.even .memo textarea{flex:1}}
 @media(max-width:420px){.two:not(.qty):has([type=date]){grid-template-columns:1fr;gap:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 종료일·판매처 상태 배지와 구역 기준 */
+.cap .noend{display:inline-block;width:max-content;max-width:100%;margin:5px 4px 0 0;padding:1px 8px;border:1.5px solid currentColor;border-radius:7px;color:var(--ink);font-size:12.5px;font-weight:700;line-height:1.5}
+h2 .rule{display:block;margin-top:4px;font-size:14px;font-weight:500;line-height:1.45}
