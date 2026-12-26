@@ -91,7 +91,7 @@ function home() {
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   app.innerHTML = `<div class="top"><div><h1>포카레이더</h1><p class="tag">공식 포토카드 이벤트만 모아요</p><p class="sub"><span id="f-sum" role="status"></span> ${day(D.updated_at)} 확인 자료</p></div><input id="f-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="이벤트, 팀, 판매처 검색" aria-label="이벤트, 팀, 판매처 검색" value="${esc(query)}"></div>
   <div class="seg" role="group" aria-label="그룹 구분">${[['', '모든 그룹'], ['girl', '여자 그룹'], ['boy', '남자 그룹']].map(([k, n]) => `<button data-gender="${k}" aria-pressed="${filt.gender === k}">${n}</button>`).join('')}</div>
-  <div class="chipbox"><div class="chips" role="group" aria-label="팀">${[{ id: '', name: '전체' }, ...D.artists.filter(a => !filt.gender || a.gender === filt.gender)].map(a => `<button data-team="${a.id}" aria-pressed="${filt.team === a.id}">${esc(a.name)}</button>`).join('')}</div><button class="more" id="f-more" aria-label="팀 더 보기" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <div class="chipbox"><button class="more back" id="f-less" aria-label="앞쪽 팀 보기" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="chips" role="group" aria-label="팀">${[{ id: '', name: '전체' }, ...D.artists.filter(a => !filt.gender || a.gender === filt.gender)].map(a => `<button data-team="${a.id}" aria-pressed="${filt.team === a.id}">${esc(a.name)}</button>`).join('')}</div><button class="more" id="f-more" aria-label="팀 더 보기" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="bar"><select id="f-type" aria-label="유형">${opt('', '모든 유형', filt.type)}${D.event_types.map(t => opt(t, t, filt.type)).join('')}</select>
   <select id="f-status" aria-label="진행 상태">${opt('open', '진행 중', filt.status)}${opt('closed', '마감', filt.status)}${opt('all', '진행 중 + 마감', filt.status)}</select></div>
   <div id="list"></div>`;
@@ -99,7 +99,7 @@ function home() {
   drawList();
 }
 // 팀 줄이 오른쪽으로 더 있으면 흐림 효과와 화살표를 보여줍니다
-function chipHint() { const c = $('.chips'); if (c) $('#f-more').hidden = c.scrollLeft + c.clientWidth >= c.scrollWidth - 4; }
+function chipHint() { const c = $('.chips'); if (c) { $('#f-less').hidden = c.scrollLeft <= 4; $('#f-more').hidden = c.scrollLeft + c.clientWidth >= c.scrollWidth - 4; } }
 addEventListener('resize', chipHint); document.fonts?.ready.then(chipHint);
 // 검색할 때는 목록만 다시 그립니다. 입력칸까지 새로 그리면 한글 조합이 끊깁니다
 function drawList() {
@@ -325,8 +325,8 @@ app.addEventListener('click', ev => {
     t.setAttribute('aria-pressed', !was); t.textContent = was ? '담기' : '담음';
     if (!was && g.length > 1 && storeOk) toast(`${find(id).store}로 담았어요. 판매처는 상세에서 바꿀 수 있어요`);
   } else if ('gender' in t.dataset) { filt.gender = t.dataset.gender; if (filt.team && filt.gender && team(filt.team).gender !== filt.gender) filt.team = ''; save('filter.v1', filt); home(); $(`[data-gender="${filt.gender}"]`).focus(); }
-  else if ('team' in t.dataset) { const x = $('.chips').scrollLeft; filt.team = t.dataset.team; save('filter.v1', filt); home(); const c = $('.chips'), b = $('.chips [aria-pressed=true]'); c.scrollLeft = x; if (b.offsetLeft + b.offsetWidth > x + c.clientWidth - 48) c.scrollLeft = b.offsetLeft + b.offsetWidth - c.clientWidth + 48; else if (b.offsetLeft < x) c.scrollLeft = b.offsetLeft - 16; }
-  else if (t.id === 'f-more') $('.chips').scrollBy({ left: 260, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  else if ('team' in t.dataset) { const x = $('.chips').scrollLeft; filt.team = t.dataset.team; save('filter.v1', filt); home(); const c = $('.chips'), b = $('.chips [aria-pressed=true]'); c.scrollLeft = Math.min(Math.max(x, b.offsetLeft + b.offsetWidth - c.clientWidth + 80), b.offsetLeft - 80); chipHint(); }
+  else if (t.id === 'f-more' || t.id === 'f-less') $('.chips').scrollBy({ left: t.id === 'f-more' ? 260 : -260, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (t.id === 'f-reset') { filt = { gender: '', team: '', type: '', status: 'open' }; query = ''; save('filter.v1', filt); home(); }
   else if (t.id === 'f-all') { filt.status = 'all'; save('filter.v1', filt); home(); }
   else if (t.id === 'r-ics') { const e = find(location.hash.slice(3)); saver.then(s => s({ filename: `pocaradar-${e.id}.ics`, data: ics(e) })).catch(() => toast('파일을 저장하지 못했어요')); }
