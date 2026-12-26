@@ -65,7 +65,7 @@ const ART = {
   '팝업': '<path d="M34 66h62v38H34z" fill="#fff"/><path d="M30 46h70l6 22H24z" fill="#2b0f1c"/><rect x="56" y="78" width="20" height="26" fill="#2b0f1c" opacity=".4"/>',
   '기타 특전': '<rect x="36" y="58" width="60" height="44" rx="4" fill="#fff"/><rect x="32" y="48" width="68" height="16" rx="4" fill="#2b0f1c"/><path d="M61 48h10v54H61z" fill="#2b0f1c"/><path d="M66 48c-26-4-22-26-8-20 6 3 8 12 8 20 0-8 2-17 8-20 14-6 18 16-8 20z" fill="none" stroke="#fff" stroke-width="5"/>'
 };
-const face = e => { const a = team(e.artist); return `<span class="face" style="--c:${esc(a.color)};--ci:${esc(a.ink)}"><span class="mark" aria-hidden="true">${esc(a.mark || a.name.slice(0, 1))}</span><span class="t${a.name.length > 5 ? ' lg' : ''}">${esc(a.name)}</span><svg viewBox="22 24 90 92" aria-hidden="true">${ART[e.event_type] || ART['기타 특전']}</svg></span>`; };
+const face = e => { const a = team(e.artist); return `<span class="face" style="--c:${esc(a.color)};--ci:${esc(a.ink)}"><span class="mark" aria-hidden="true">${esc(a.mark || a.name.slice(0, 1))}</span><span class="t${a.label ? '' : a.name.length > 5 ? ' lg' : ''}">${esc(a.label || a.name)}</span><svg viewBox="22 24 90 92" aria-hidden="true">${ART[e.event_type] || ART['기타 특전']}</svg></span>`; };
 const dtext = (t, sm) => t ? `<span class="d ${sm ? 'sm' : ''}">${t}</span>` : '';
 const dbadge = e => dtext(dday(e), isOpen(e) && !e.end_at);
 const inkOf = e => `style="--ci:${esc(team(e.artist).ink)}"`;
@@ -323,8 +323,8 @@ app.addEventListener('click', ev => {
     t.setAttribute('aria-pressed', !was); t.textContent = was ? '담기' : '담음';
     if (!was && g.length > 1 && storeOk) toast(`${find(id).store}로 담았어요. 판매처는 상세에서 바꿀 수 있어요`);
   } else if ('gender' in t.dataset) { filt.gender = t.dataset.gender; if (filt.team && filt.gender && team(filt.team).gender !== filt.gender) filt.team = ''; save('filter.v1', filt); home(); $(`[data-gender="${filt.gender}"]`).focus(); }
-  else if ('team' in t.dataset) { const x = $('.chips').scrollLeft; filt.team = t.dataset.team; save('filter.v1', filt); home(); $('.chips').scrollLeft = x; }
-  else if (t.id === 'f-more') $('.chips').scrollBy({ left: 180, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  else if ('team' in t.dataset) { const x = $('.chips').scrollLeft; filt.team = t.dataset.team; save('filter.v1', filt); home(); const c = $('.chips'), b = $('.chips [aria-pressed=true]'); c.scrollLeft = x; if (b.offsetLeft + b.offsetWidth > x + c.clientWidth - 48) c.scrollLeft = b.offsetLeft + b.offsetWidth - c.clientWidth + 48; else if (b.offsetLeft < x) c.scrollLeft = b.offsetLeft - 16; }
+  else if (t.id === 'f-more') $('.chips').scrollBy({ left: 260, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (t.id === 'f-reset') { filt = { gender: '', team: '', type: '', status: 'open' }; query = ''; save('filter.v1', filt); home(); }
   else if (t.id === 'f-all') { filt.status = 'all'; save('filter.v1', filt); home(); }
   else if (t.id === 'r-ics') { const e = find(location.hash.slice(3)); saver.then(s => s({ filename: `pocaradar-${e.id}.ics`, data: ics(e) })).catch(() => toast('파일을 저장하지 못했어요')); }
