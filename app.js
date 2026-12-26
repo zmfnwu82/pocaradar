@@ -44,7 +44,8 @@ const urgent = e => isOpen(e) && e.end_at && days(today(), e.end_at) <= 1;
 const order = (a, b) => isOpen(b) - isOpen(a) || (isOpen(a) ? (a.end_at || '9999').localeCompare(b.end_at || '9999') : (b.end_at || b.announce_at || '').localeCompare(a.end_at || a.announce_at || ''));
 const price = e => e.unit_price_krw === 0 ? '무료' : e.price_label || (e.unit_price_krw ? won(e.unit_price_krw) : '');
 // 확인된 원화 금액이거나 "매장별로 다름" 같은 안내 문구면 그대로, 그 밖의 금액 표기는 미확인으로 봅니다
-const priceOk = e => e.unit_price_krw != null || !!e.price_label && !/미확인/.test(e.price_label) && (!/\d/.test(e.price_label) || /\d\s*원/.test(e.price_label) && !/[$¥€]/.test(e.price_label));
+const hasNum = t => /(^|[^가-힣A-Za-z\d])\d/.test(t);   // "폴드8" 같은 제품 이름 속 숫자는 금액으로 보지 않음
+const priceOk = e => e.unit_price_krw != null || !!e.price_label && !/미확인/.test(e.price_label) && (!hasNum(e.price_label) || /\d\s*원/.test(e.price_label) && !/[$¥€]/.test(e.price_label));
 const askPrice = '<span class="ask">가격 확인 필요</span>';
 const deadline = e => e.end_at ? day(e.end_at) + (e.end_at.length > 10 ? '' : ', 시각 미확인') : e.end_label || '';
 
@@ -144,7 +145,7 @@ function detail(id) {
   <div class="hero"><div class="load slot">${face(e)}<div class="head" ${inkOf(e)}>${dbadge(e)}</div></div><div><p class="sub">${esc(a.name)}, ${esc(e.event_type)}</p><h1>${esc(e.title_version)}</h1><p><b>${esc(e.store)}</b>${many ? ` <small>판매처 ${g.length}곳 중 하나</small>` : ''}</p><p class="${urgent(e) ? 'hot' : ''}"><b>${isOpen(e) ? e.end_at ? '마감 ' + esc(deadline(e)) : esc(e.end_label || '종료일 미확인') : '마감됨'}</b></p></div></div>
   ${e.exclude_reason ? `<div class="alert"><b>제외 후보</b><br>${esc(e.exclude_reason)}</div>` : ''}
   ${e.warn_note ? `<div class="alert"><b>구매 전 확인</b><br>${esc(e.warn_note)}</div>` : ''}
-  <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">원문 공지 열기</a>` : a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
+  <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">공식 안내 열기</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
   ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
   ${many ? `<section class="sheet"><h2>판매처 ${g.length}곳 비교</h2><p><b>${!known ? '가격을 확인하지 못한 판매처가 있어요.' : Math.max(...ps) === low ? `가격은 모두 ${won(low)}으로 같아요.` : `가격 차이는 최대 ${won(Math.max(...ps) - low)}이에요.`}</b></p>${D.groups?.[e.group]?.perk_note ? `<p>${esc(D.groups[e.group].perk_note)}</p>` : ''}
   <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>
@@ -161,9 +162,9 @@ function detail(id) {
   ${isOpen(e) ? `<section class="sheet"><h2>마감 알림과 캘린더</h2>${canAlarm ? `<label class="ck"><input type="checkbox" id="r-alarm" ${r.alarm ? 'checked' : ''}>마감 하루 전부터 앱을 열 때 알려주기</label><p class="sub">앱을 닫아 두면 울리지 않아요. 휴대폰 알림이 필요하면 캘린더에 넣어 두세요.</p>` : ''}${e.end_at ? `<div class="row">${canAlarm ? `<a class="btn" href="${esc(gcal(e))}" target="_blank" rel="noopener">구글 캘린더에 추가</a>` : ''}<button id="r-ics" hidden>캘린더 파일(.ics) 받기</button></div><p class="sub" id="r-noics" hidden>이 화면에서는 .ics 파일을 받을 수 없어요. ${canAlarm ? '휴대폰에서는 위의 구글 캘린더 버튼을 쓰거나, ' : ''}컴퓨터에서 claude.ai에 로그인한 뒤 받아 주세요.</p>` : '<p class="sub">종료일이 정해지지 않아 캘린더에는 넣을 수 없어요.</p>'}</section>` : ''}</div>
   <div><section class="sheet"><h2>이벤트 정보</h2><dl>
   <dt>기간</dt><dd>${e.start_at || e.end_at ? `${e.start_at ? day(e.start_at) : '시작일 미확인'} ~ ${esc(deadline(e)) || '미확인'}` : val(e.end_label)}</dd>
-  ${e.announce_at ? `<dt>당첨 발표</dt><dd>${day(e.announce_at)}</dd>` : ''}
+  ${e.announce_at ? `<dt>당첨 발표일</dt><dd>${day(e.announce_at)}</dd>` : ''}
   ${e.event_at ? `<dt>행사 일시</dt><dd>${day(e.event_at)}</dd>` : ''}
-  <dt>가격</dt><dd>${priceOk(e) ? esc(price(e)) : `${askPrice}<p class="sub">${src || buy ? `<a href="${esc(src || buy)}" target="_blank" rel="noopener">${src ? '공식 공지' : '구매처'}</a>에서 가격을 확인하세요.` : '판매처에서 가격을 확인하세요.'}</p>`}</dd><dt>특전</dt><dd>${e.perk_summary ? esc(e.perk_summary) : '<span class="ask">보상 확인 필요</span>'}</dd>
+  <dt>가격</dt><dd>${priceOk(e) ? esc(price(e)) : `${askPrice}<p class="sub">${e.price_note ? esc(e.price_note) : src || buy ? `<a href="${esc(src || buy)}" target="_blank" rel="noopener">${src ? '공식 공지' : '구매처'}</a>에서 가격을 확인하세요.` : '판매처에서 가격을 확인하세요.'}</p>`}</dd><dt>특전</dt><dd>${e.perk_summary ? esc(e.perk_summary) : '<span class="ask">보상 확인 필요</span>'}</dd>
   <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? val('') : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
   <dt>진행 장소</dt><dd>${val(e.mode)}</dd><dt>발송 안내</dt><dd>${val(e.default_ship_info)}</dd>
   <dt>마지막 확인</dt><dd>${e.last_verified_at ? day(e.last_verified_at) : val('')}</dd></dl>
@@ -224,7 +225,7 @@ function checklist() {
 
 // ---------- 채널 ----------
 function channels() {
-  const miss = e => [['source_url', '원문 링크'], ['perk_summary', '특전'], ['winner_method', '증정 방식'], ['unit_price_krw', '원화 가격'], ['end_at', '마감일']].filter(([k]) => e[k] == null && !(k === 'end_at' && e.end_label) && !(k === 'unit_price_krw' && e.price_label && !/\d/.test(e.price_label))).map(x => x[1]);
+  const miss = e => [['source_url', '원문 링크'], ['perk_summary', '특전'], ['winner_method', '증정 방식'], ['unit_price_krw', '원화 가격'], ['end_at', '마감일']].filter(([k]) => e[k] == null && !(k === 'end_at' && e.end_label) && !(k === 'unit_price_krw' && e.price_label && !hasNum(e.price_label))).map(x => x[1]);
   const todo = events().filter(e => isOpen(e) && miss(e).length).sort(order);
   app.className = '';
   app.innerHTML = `<h1>수집 채널</h1><p class="sub">하루 두 번(11:30, 18:30) 확인하는 곳이에요. 확인한 이벤트만 올려요.</p>
@@ -253,7 +254,7 @@ function edit(id) {
   <div class="two">${inp('end_date', '마감일', 'type="date"')}${inp('end_time', '마감 시각', 'type="time"')}${inp('start_at', '시작일', 'type="date"')}${inp('announce_at', '당첨 발표일', 'type="date"')}${inp('event_at', '행사일', 'type="date"')}</div>
   ${inp('end_label', '마감일이 없을 때 안내', 'placeholder="예: 소진 시 마감"')}${sel('status', '상태', [['open', '진행 중 (마감일이 지나면 자동 마감)'], ['closed', '마감']])}</section>
   <section class="sheet"><h2>가격과 특전</h2><div class="two">${inp('price_label', '가격 표시', 'placeholder="예: 8,900원"')}${inp('unit_price_krw', '1개 가격 (원)', 'type="number" inputmode="numeric" min="0"')}</div>
-  ${inp('photo_short', '카드에 보일 포토카드 한 줄', 'maxlength="30" placeholder="예: 포토카드 5종 중 1종 랜덤"')}${inp('perk_summary', '특전 요약', 'placeholder="예: 포토카드 7종 중 1종 랜덤"')}<div class="two">${sel('winner_method', '증정 방식', [unk, ...same(['전원', '추첨', '선착순'])])}${sel('no_duplicate', '세트 중복', [unk, ['yes', '중복 없음'], ['no', '중복될 수 있음'], ['na', '해당 없음']])}</div>${sel('mode', '진행 장소', [unk, ...same(['온라인', '오프라인', '온·오프라인'])])}</section>
+  ${inp('photo_short', '카드에 보일 포토카드 한 줄', 'maxlength="30" placeholder="예: 포토카드 5종 중 1종 랜덤"')}${inp('perk_summary', '특전 요약', 'placeholder="예: 포토카드 7종 중 1종 랜덤"')}<div class="two">${sel('winner_method', '증정 방식', [unk, ...same(['전원', '추첨', '전원 + 추첨', '선착순', '한정 수량'])])}${sel('no_duplicate', '세트 중복', [unk, ['yes', '중복 없음'], ['no', '중복될 수 있음'], ['na', '해당 없음']])}</div>${sel('mode', '진행 장소', [unk, ...same(['온라인', '오프라인', '온·오프라인'])])}</section>
   <section class="sheet"><h2>링크와 안내</h2>${inp('source_url', '원문 공지 주소', 'type="url" placeholder="https://"')}${inp('buy_url', '구매처 주소', 'type="url" placeholder="https://"')}${inp('default_ship_info', '발송 안내')}${inp('warn_short', '카드에 보일 한 줄 주의사항', 'maxlength="30" placeholder="예: 1인 1회 제한"')}${inp('warn_note', '주의사항 전체')}</section>
   <section class="sheet"><h2>게시 전 검수</h2>${CHECKS.map((c, i) => `<label class="ck"><input type="checkbox" id="q-${i}" ${v['q' + i] ? 'checked' : ''}>${c}</label>`).join('')}<p class="sub">다섯 개를 모두 체크하면 "마지막 확인" 날짜가 오늘로 바뀌어요.</p></section>
   <div id="ed-warn"></div><div class="row"><button class="pri" id="ed-save">저장</button>${edits[id] ? `<button type="button" id="ed-del">${D.events.some(e => e.id === id) ? '원래 정보로 되돌리기' : '이벤트 삭제'}</button>` : ''}</div></form>`;
