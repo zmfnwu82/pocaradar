@@ -24,7 +24,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--act);fle
 textarea{min-height:84px;resize:vertical}
 .tag{font-size:16px;font-weight:700;margin:6px 0 0}.tag+.sub{margin-top:2px}
 .top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
-.chipbox{position:relative;margin:16px -16px 10px}.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
+.seg{display:flex;gap:4px;margin-top:14px;padding:4px;border-radius:14px;background:var(--sheet);max-width:420px}.seg button{flex:1;padding-inline:4px;border-radius:10px;background:none;white-space:nowrap}.chipbox{position:relative;margin:10px -16px 10px}.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
 .more{position:absolute;inset:0 0 0 auto;width:76px;min-height:0;padding:0 12px 0 0;justify-content:flex-end;border-radius:0;background:linear-gradient(90deg,transparent,var(--bg) 62%)}
 .chips button{flex:none;border-radius:99px;padding-inline:16px}
 [aria-pressed=true]{background:var(--ink)!important;color:var(--bg)}

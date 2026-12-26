@@ -3,16 +3,16 @@
 window.POCA = {
   updated_at: "2026-12-26",
   artists: [
-    { id: "rescene", mark: "RE", name: "리센느", en: "RESCENE", color: "#e8334a", ink: "#fff", x: "RESCENEofficial", kind: "공식 X가 판매처 공지를 직접 RT", note: "스타스테이션·뮤직앤드라마 같은 중소 판매처 공지까지 공식 X에 모입니다. Mnet Plus도 함께 확인합니다.", also: ["Mnet Plus"] },
-    { id: "triples", mark: "tS", name: "트리플에스", en: "tripleS", color: "#5636d6", ink: "#fff", x: "triplescosmos", kind: "판매처가 직접 공지", note: "공식 X에는 특전 공지가 거의 없습니다. 헬로라이브·에버라인·위드뮤·점프업을 직접 봐야 합니다.", also: ["Cosmo"] },
-    { id: "izna", mark: "iz", name: "이즈나", en: "izna", color: "#0b7fc2", ink: "#fff", x: "izna_offcl", kind: "공식 X RT + Plus Chat", note: "YES24·메이크스타 공지를 공식 X가 RT합니다.", also: ["Mnet Plus (Plus Chat)"] },
-    { id: "h2h", mark: "H2H", name: "하츠투하츠", en: "Hearts2Hearts", color: "#ffd43d", ink: "#2b0f1c", x: "hearts2hearts", kind: "위버스 중심", note: "공식 X에는 특전 공지가 거의 없습니다. 위버스 공지와 SM 스토어, 판매처를 직접 봐야 합니다.", also: ["Weverse"] },
-    { id: "kiiikiii", mark: "Kiii", name: "키키", en: "KiiiKiii", color: "#12806a", ink: "#fff", x: "We_KiiiKiii", kind: "공식 X RT + 자사몰", note: "위드뮤·뮤직코리아 RT와 스타쉽스퀘어 공지를 함께 봅니다.", also: ["Weverse", "Berriz"] },
-    { id: "illit", mark: "IL", name: "아일릿", en: "ILLIT", color: "#e0559b", ink: "#fff", x: "ILLIT_official", kind: "위버스 중심 + 판매처", note: "위버스 공지와 애플뮤직·메이크스타·에버라인 같은 판매처를 직접 봐야 합니다.", also: ["Weverse"] },
-    { id: "meovv", mark: "MV", name: "미야오", en: "MEOVV", color: "#2f2a33", ink: "#fff", x: "OFFICIAL_MEOVV", kind: "판매처가 직접 공지", note: "더블랙레이블 소속입니다. 메이크스타·에버라인·사운드웨이브를 직접 봐야 합니다.", also: ["메이크스타", "에버라인"] },
-    { id: "tws", mark: "TWS", name: "투어스", en: "TWS", color: "#1f74c4", ink: "#fff", x: "TWS_PLEDIS", kind: "위버스 중심", note: "팬사인회와 특전 공지가 판매처별로 위버스에 올라옵니다.", also: ["Weverse"] },
-    { id: "bnd", mark: "BND", name: "보이넥스트도어", en: "BOYNEXTDOOR", color: "#b5522a", ink: "#fff", x: "BOYNEXTDOOR_KOZ", kind: "위버스 중심 + 판매처", note: "위버스 공지와 애플뮤직·YES24·에버라인 특전 상품을 함께 봅니다.", also: ["Weverse"] },
-    { id: "riize", mark: "RZ", name: "라이즈", en: "RIIZE", color: "#c2571a", ink: "#fff", x: "RIIZE_official", kind: "위버스 중심", note: "위버스 공지와 SM 스토어, 판매처를 직접 봐야 합니다.", also: ["Weverse"] }
+    { id: "rescene", gender: "girl", mark: "RE", name: "리센느", en: "RESCENE", color: "#e8334a", ink: "#fff", x: "RESCENEofficial", kind: "공식 X가 판매처 공지를 직접 RT", note: "스타스테이션·뮤직앤드라마 같은 중소 판매처 공지까지 공식 X에 모입니다. Mnet Plus도 함께 확인합니다.", also: ["Mnet Plus"] },
+    { id: "triples", gender: "girl", mark: "tS", name: "트리플에스", en: "tripleS", color: "#5636d6", ink: "#fff", x: "triplescosmos", kind: "판매처가 직접 공지", note: "공식 X에는 특전 공지가 거의 없습니다. 헬로라이브·에버라인·위드뮤·점프업을 직접 봐야 합니다.", also: ["Cosmo"] },
+    { id: "izna", gender: "girl", mark: "iz", name: "이즈나", en: "izna", color: "#0b7fc2", ink: "#fff", x: "izna_offcl", kind: "공식 X RT + Plus Chat", note: "YES24·메이크스타 공지를 공식 X가 RT합니다.", also: ["Mnet Plus (Plus Chat)"] },
+    { id: "h2h", gender: "girl", mark: "H2H", name: "하츠투하츠", en: "Hearts2Hearts", color: "#ffd43d", ink: "#2b0f1c", x: "hearts2hearts", kind: "위버스 중심", note: "공식 X에는 특전 공지가 거의 없습니다. 위버스 공지와 SM 스토어, 판매처를 직접 봐야 합니다.", also: ["Weverse"] },
+    { id: "kiiikiii", gender: "girl", mark: "Kiii", name: "키키", en: "KiiiKiii", color: "#12806a", ink: "#fff", x: "We_KiiiKiii", kind: "공식 X RT + 자사몰", note: "위드뮤·뮤직코리아 RT와 스타쉽스퀘어 공지를 함께 봅니다.", also: ["Weverse", "Berriz"] },
+    { id: "illit", gender: "girl", mark: "IL", name: "아일릿", en: "ILLIT", color: "#e0559b", ink: "#fff", x: "ILLIT_official", kind: "위버스 중심 + 판매처", note: "위버스 공지와 애플뮤직·메이크스타·에버라인 같은 판매처를 직접 봐야 합니다.", also: ["Weverse"] },
+    { id: "meovv", gender: "girl", mark: "MV", name: "미야오", en: "MEOVV", color: "#2f2a33", ink: "#fff", x: "OFFICIAL_MEOVV", kind: "판매처가 직접 공지", note: "더블랙레이블 소속입니다. 메이크스타·에버라인·사운드웨이브를 직접 봐야 합니다.", also: ["메이크스타", "에버라인"] },
+    { id: "tws", gender: "boy", mark: "TWS", name: "투어스", en: "TWS", color: "#1f74c4", ink: "#fff", x: "TWS_PLEDIS", kind: "위버스 중심", note: "팬사인회와 특전 공지가 판매처별로 위버스에 올라옵니다.", also: ["Weverse"] },
+    { id: "bnd", gender: "boy", mark: "BND", name: "보이넥스트도어", en: "BOYNEXTDOOR", color: "#b5522a", ink: "#fff", x: "BOYNEXTDOOR_KOZ", kind: "위버스 중심 + 판매처", note: "위버스 공지와 애플뮤직·YES24·에버라인 특전 상품을 함께 봅니다.", also: ["Weverse"] },
+    { id: "riize", gender: "boy", mark: "RZ", name: "라이즈", en: "RIIZE", color: "#c2571a", ink: "#fff", x: "RIIZE_official", kind: "위버스 중심", note: "위버스 공지와 SM 스토어, 판매처를 직접 봐야 합니다.", also: ["Weverse"] }
   ],
   stores: [
     { group: "대형·공통", items: [
