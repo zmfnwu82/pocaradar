@@ -25,7 +25,7 @@ const withShort = e => {
   const b = D.events.find(x => x.id === e.id), o = { ...e };
   if (!('warn_short' in e)) o.warn_short = b && b.warn_note === e.warn_note ? b.warn_short : null;
   if (!('photo_short' in e)) o.photo_short = b && b.perk_summary === e.perk_summary ? b.photo_short : null;
-  for (const k of ['exclude_reason', 'group']) if (b?.[k] && !(k in e)) o[k] = b[k];
+  for (const k of ['exclude_reason', 'group', 'source_label']) if (b?.[k] && !(k in e)) o[k] = b[k];
   return o;
 };
 const events = () => { const m = new Map(D.events.map(e => [e.id, e])); if (manage) for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
@@ -76,13 +76,15 @@ const card = e => {
   const ps = g.map(x => x.unit_price_krw), vary = many && ps.some(p => p !== ps[0]), warn = many ? D.groups?.[e.group]?.warn_short : e.warn_short;
   // 상시·소진 시까지 섹션에서는 "소진 시"만 배지로 붙이고, 먼 마감일은 글로 적습니다
   const b = !open || soon(e) ? dbadge(e) : !e.end_at && g.every(x => dday(x)) ? dbadge(e) : '';
-  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : ''}${warn ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
+  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : open && !e.end_at && !b && e.end_label && !/종료일/.test(warn || '') && g.every(x => !x.end_at) ? `<span>${esc(e.end_label)}</span>` : ''}${warn ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
 
 // ---------- 화면 ① 홈 ----------
 let query = '';
 const flat = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
 const hit = e => { const a = team(e.artist), t = [e.title_version, a.name, a.en, e.store].map(flat).join('\n'); return query.split(/\s+/).every(w => t.includes(flat(w))); };
+// 럭드나 팬싸라도 미공개 포토카드를 주면 "미공포"로 찾을 때 함께 나옵니다
+const ofType = e => !filt.type || e.event_type === filt.type || filt.type === '미공포' && /미공개[^,.+]*포토카드/.test(e.perk_summary || '');
 const inStatus = e => filt.status === 'all' || isOpen(e) === (filt.status === 'open');
 function home() {
   app.className = '';
@@ -101,7 +103,7 @@ function chipHint() { const c = $('.chips'); if (c) $('#f-more').hidden = c.scro
 addEventListener('resize', chipHint); document.fonts?.ready.then(chipHint);
 // 검색할 때는 목록만 다시 그립니다. 입력칸까지 새로 그리면 한글 조합이 끊깁니다
 function drawList() {
-  const found = events().filter(e => (!filt.gender || team(e.artist).gender === filt.gender) && (!filt.team || e.artist === filt.team) && (!filt.type || e.event_type === filt.type) && hit(e));
+  const found = events().filter(e => (!filt.gender || team(e.artist).gender === filt.gender) && (!filt.team || e.artist === filt.team) && ofType(e) && hit(e));
   const seen = new Set(), one = e => { const k = e.group ? e.group + isOpen(e) : e.id; return !seen.has(k) && seen.add(k); };
   const cards = found.filter(e => !e.exclude_reason).sort(order).filter(one), list = cards.filter(inStatus), cand = found.filter(e => e.exclude_reason && inStatus(e)).sort(order);
   const n = list.filter(isOpen).length, m = list.length - n;
@@ -146,7 +148,7 @@ function detail(id) {
   <div class="hero"><div class="load slot">${face(e)}<div class="head" ${inkOf(e)}>${dbadge(e)}</div></div><div><p class="sub">${esc(a.name)}, ${esc(e.event_type)}</p><h1>${esc(e.title_version)}</h1><p><b>${esc(e.store)}</b>${many ? ` <small>판매처 ${g.length}곳 중 하나</small>` : ''}</p><p class="${urgent(e) ? 'hot' : ''}"><b>${isOpen(e) ? e.end_at ? '마감 ' + esc(deadline(e)) : esc(e.end_label || '종료일 미확인') : '마감됨'}</b></p></div></div>
   ${e.exclude_reason ? `<div class="alert"><b>제외 후보</b><br>${esc(e.exclude_reason)}</div>` : ''}
   ${e.warn_note ? `<div class="alert"><b>구매 전 확인</b><br>${esc(e.warn_note)}</div>` : ''}
-  <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">공식 안내 열기</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
+  <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">${esc(e.source_label || '공식 안내 열기')}</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
   ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
   ${many ? `<section class="sheet"><h2>판매처 ${g.length}곳 비교</h2><p><b>${!known ? '가격을 확인하지 못한 판매처가 있어요.' : Math.max(...ps) === low ? `가격은 모두 ${won(low)}으로 같아요.` : `가격 차이는 최대 ${won(Math.max(...ps) - low)}이에요.`}</b></p>${D.groups?.[e.group]?.perk_note ? `<p>${esc(D.groups[e.group].perk_note)}</p>` : ''}
   <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>
