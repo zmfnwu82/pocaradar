@@ -154,15 +154,14 @@ function detail(id) {
   <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>
   <p>특전: ${val(x.perk_summary)}</p><p class="sub">종료: ${esc(deadline(x)) || '미확인'}<br>배송: ${x.default_ship_info ? esc(x.default_ship_info) : '미확인'}</p>
   <div class="row">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.store)} 열기</a>` : ''}${x.id === e.id ? '<span class="now">지금 보는 판매처</span>' : `<a class="btn" href="#e-${esc(x.id)}">이 판매처로 기록</a>`}</div></div>`; }).join('')}</div></section>` : ''}
-  <div class="cols"><div><section class="sheet"><h2>내 구매·발송 기록${many ? ` <small>${esc(e.store)}</small>` : ''}</h2>
+  <div class="cols even"><div><section class="sheet"><h2>내 구매·발송 기록${many ? ` <small>${esc(e.store)}</small>` : ''}</h2>
   <label class="ck"><input type="checkbox" id="r-saved" ${r.saved || r.bought ? 'checked' : ''}>체크리스트에 담기</label>
   <label class="ck"><input type="checkbox" id="r-bought" ${r.bought ? 'checked' : ''}>구매함</label>
   <label class="ck"><input type="checkbox" id="r-received" ${r.received ? 'checked' : ''}>상품 받음</label>
   <div class="two"><label class="f">수량<input id="r-qty" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.qty || 1)}"></label><label class="f">발송 예정일<input id="r-ship" type="date" value="${esc(r.ship)}"></label></div>
   <label class="f">주문번호<input id="r-order" autocomplete="off" value="${esc(r.order)}"></label>
-  <label class="f">메모<textarea id="r-memo">${esc(r.memo)}</textarea></label>
-  <p class="sub" id="r-sum">${sumText(e)}</p></section>
-  ${isOpen(e) ? `<section class="sheet"><h2>마감 알림과 캘린더</h2>${canAlarm ? `<label class="ck"><input type="checkbox" id="r-alarm" ${r.alarm ? 'checked' : ''}>마감 하루 전부터 앱을 열 때 알려주기</label><p class="sub">앱을 닫아 두면 울리지 않아요. 휴대폰 알림이 필요하면 캘린더에 넣어 두세요.</p>` : ''}${e.end_at ? `<div class="row">${canAlarm ? `<a class="btn" href="${esc(gcal(e))}" target="_blank" rel="noopener">구글 캘린더에 추가</a>` : ''}<button id="r-ics" hidden>캘린더 파일(.ics) 받기</button></div><p class="sub" id="r-noics" hidden>이 화면에서는 .ics 파일을 받을 수 없어요. ${canAlarm ? '휴대폰에서는 위의 구글 캘린더 버튼을 쓰거나, ' : ''}컴퓨터에서 claude.ai에 로그인한 뒤 받아 주세요.</p>` : '<p class="sub">종료일이 정해지지 않아 캘린더에는 넣을 수 없어요.</p>'}</section>` : ''}</div>
+  <label class="f memo">메모<textarea id="r-memo">${esc(r.memo)}</textarea></label>
+  <p class="sub" id="r-sum">${sumText(e)}</p></section></div>
   <div><section class="sheet"><h2>이벤트 정보</h2><dl>
   <dt>기간</dt><dd>${e.start_at || e.end_at ? `${e.start_at ? day(e.start_at) : '시작일 미확인'} ~ ${esc(deadline(e)) || '미확인'}` : val(e.end_label)}</dd>
   ${e.announce_at ? `<dt>당첨 발표일</dt><dd>${day(e.announce_at)}</dd>` : ''}
@@ -171,7 +170,8 @@ function detail(id) {
   <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? val('') : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
   <dt>진행 장소</dt><dd>${val(e.mode)}</dd><dt>발송 안내</dt><dd>${val(e.default_ship_info)}</dd>
   <dt>마지막 확인</dt><dd>${e.last_verified_at ? day(e.last_verified_at) : val('')}</dd></dl>
-  ${manage ? `<div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div>` : ''}</section></div></div>`;
+  ${manage ? `<div class="row"><a class="btn" href="#edit-${esc(id)}">정보 수정</a></div>` : ''}</section>
+  ${isOpen(e) ? `<section class="sheet"><h2>마감 알림과 캘린더</h2>${canAlarm ? `<label class="ck"><input type="checkbox" id="r-alarm" ${r.alarm ? 'checked' : ''}>마감 하루 전부터 앱을 열 때 알려주기</label><p class="sub">앱을 닫아 두면 울리지 않아요. 휴대폰 알림이 필요하면 캘린더에 넣어 두세요.</p>` : ''}${e.end_at ? `<div class="row">${canAlarm ? `<a class="btn" href="${esc(gcal(e))}" target="_blank" rel="noopener">구글 캘린더에 추가</a>` : ''}<button id="r-ics" hidden>캘린더 파일(.ics) 받기</button></div><p class="sub" id="r-noics" hidden>이 화면에서는 .ics 파일을 받을 수 없어요. ${canAlarm ? '휴대폰에서는 위의 구글 캘린더 버튼을 쓰거나, ' : ''}컴퓨터에서 claude.ai에 로그인한 뒤 받아 주세요.</p>` : '<p class="sub">종료일이 정해지지 않아 캘린더에는 넣을 수 없어요.</p>'}</section>` : ''}</div></div>`;
   saver.then(s => { const b = $(s ? '#r-ics' : '#r-noics'); if (b) b.hidden = false; });
 }
 const qty = r => Math.max(1, Math.min(999, parseInt(r.qty) || 1));
