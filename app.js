@@ -74,7 +74,7 @@ const perkLine = e => e.photo_short ? `<span class="perk">${esc(e.photo_short)}<
 const card = e => {
   const g = sellers(e), many = g.length > 1, on = g.some(kept), open = isOpen(e), to = g.find(kept) || g[0];
   const ps = g.map(x => x.unit_price_krw), vary = many && ps.some(p => p !== ps[0]), warn = many ? D.groups?.[e.group]?.warn_short : e.warn_short;
-  // 상시·소진 시까지 섹션에서는 "소진 시"만 배지로 붙이고, 먼 마감일은 글로 적습니다
+  // 여유 있음·소진 시까지 섹션에서는 "소진 시"만 배지로 붙이고, 먼 마감일은 글로 적습니다
   const b = !open || soon(e) ? dbadge(e) : !e.end_at && g.every(x => dday(x)) ? dbadge(e) : '';
   return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : open && !e.end_at && !b && e.end_label && !/종료일/.test(warn || '') && g.every(x => !x.end_at) ? `<span>${esc(e.end_label)}</span>` : ''}${warn ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
@@ -109,7 +109,7 @@ function drawList() {
   const n = list.filter(isOpen).length, m = list.length - n;
   $('#f-sum').textContent = (filt.status === 'open' ? `진행 중 ${n}건.` : filt.status === 'closed' ? `마감 ${m}건.` : `진행 중 ${n}건, 마감 ${m}건.`);
   const sec = (t, l) => l.length ? `<section><h2>${t} <small>${l.length}건</small></h2><ul class="binder">${l.map(card).join('')}</ul></section>` : '';
-  $('#list').innerHTML = (list.length ? sec('마감 임박', list.filter(soon)) + sec('상시·소진 시까지', list.filter(e => isOpen(e) && !soon(e))) + sec('마감된 이벤트', list.filter(e => !isOpen(e)))
+  $('#list').innerHTML = (list.length ? sec('마감 임박', list.filter(soon)) + sec('여유 있음·소진 시까지', list.filter(e => isOpen(e) && !soon(e))) + sec('마감된 이벤트', list.filter(e => !isOpen(e)))
     : `<div class="empty"><p><b>조건에 맞는 이벤트가 없어요</b></p>${cards.length ? `<p class="sub">${filt.status === 'open' ? '마감된' : '진행 중인'} 이벤트에는 ${cards.length}건 있어요.</p>` : filt.team && !events().some(e => e.artist === filt.team) ? `<p class="sub">공식 페이지에서 확인된 ${esc(team(filt.team).name)} 이벤트가 아직 없어요. 나오면 바로 올릴게요.</p>` : ''}<div class="row">${cards.length ? '<button id="f-all">모두 보기</button>' : ''}<button id="f-reset">검색과 필터 초기화</button></div></div>`)
     + (cand.length ? `<section class="sheet cand" id="cand"><h2>제외 후보 <small>${cand.length}건</small></h2><p class="sub">최종 보상이 포토카드인지 애매해서 이벤트 목록과 건수에서 뺀 항목이에요.</p>${cand.map(e => `<a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}${e.end_at ? `, ${esc(day(e.end_at))} 마감` : ''}</small><span>${esc(e.exclude_reason)}</span></a>`).join('')}</section>` : '');
 }
