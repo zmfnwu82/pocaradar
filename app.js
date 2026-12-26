@@ -151,14 +151,14 @@ function detail(id) {
   <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">${esc(e.source_label || '공식 안내 열기')}</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
   ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
   ${many ? `<section class="sheet"><h2>판매처 ${g.length}곳 비교</h2><p><b>${!known ? '가격을 확인하지 못한 판매처가 있어요.' : Math.max(...ps) === low ? `가격은 모두 ${won(low)}으로 같아요.` : `가격 차이는 최대 ${won(Math.max(...ps) - low)}이에요.`}</b></p>${D.groups?.[e.group]?.perk_note ? `<p>${esc(D.groups[e.group].perk_note)}</p>` : ''}
-  <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>
+  <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>${x.seller_tips?.length ? `<ul class="tips">${x.seller_tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
   <p>특전: ${val(x.perk_summary)}</p><p class="sub">종료: ${esc(deadline(x)) || '미확인'}<br>배송: ${x.default_ship_info ? esc(x.default_ship_info) : '미확인'}</p>
   <div class="row">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.store)} 열기</a>` : ''}${x.id === e.id ? '<span class="now">지금 보는 판매처</span>' : `<a class="btn" href="#e-${esc(x.id)}">이 판매처로 기록</a>`}</div></div>`; }).join('')}</div></section>` : ''}
   <div class="cols even"><div><section class="sheet"><h2>내 구매·발송 기록${many ? ` <small>${esc(e.store)}</small>` : ''}</h2>
   <label class="ck"><input type="checkbox" id="r-saved" ${r.saved || r.bought ? 'checked' : ''}>체크리스트에 담기</label>
   <label class="ck"><input type="checkbox" id="r-bought" ${r.bought ? 'checked' : ''}>구매함</label>
   <label class="ck"><input type="checkbox" id="r-received" ${r.received ? 'checked' : ''}>상품 받음</label>
-  <div class="two"><label class="f">수량<input id="r-qty" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.qty || 1)}"></label><label class="f">발송 예정일<input id="r-ship" type="date" value="${esc(r.ship)}"></label></div>
+  <div class="two qty"><label class="f">수량<input id="r-qty" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.qty || 1)}"></label><label class="f">발송 예정일<input id="r-ship" type="date" value="${esc(r.ship)}"></label></div>
   <label class="f">주문번호<input id="r-order" autocomplete="off" value="${esc(r.order)}"></label>
   <label class="f memo">메모<textarea id="r-memo">${esc(r.memo)}</textarea></label>
   <p class="sub" id="r-sum">${sumText(e)}</p></section></div>
