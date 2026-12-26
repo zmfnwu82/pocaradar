@@ -65,7 +65,7 @@ const ART = {
   '팝업': '<path d="M34 66h62v38H34z" fill="#fff"/><path d="M30 46h70l6 22H24z" fill="#2b0f1c"/><rect x="56" y="78" width="20" height="26" fill="#2b0f1c" opacity=".4"/>',
   '기타 특전': '<rect x="36" y="58" width="60" height="44" rx="4" fill="#fff"/><rect x="32" y="48" width="68" height="16" rx="4" fill="#2b0f1c"/><path d="M61 48h10v54H61z" fill="#2b0f1c"/><path d="M66 48c-26-4-22-26-8-20 6 3 8 12 8 20 0-8 2-17 8-20 14-6 18 16-8 20z" fill="none" stroke="#fff" stroke-width="5"/>'
 };
-const face = e => { const a = team(e.artist); return `<span class="face" style="--c:${esc(a.color)};--ci:${esc(a.ink)}"><span class="mark" aria-hidden="true">${esc(a.mark || a.name.slice(0, 1))}</span><span class="t">${esc(a.name)}</span><svg viewBox="22 24 90 92" aria-hidden="true">${ART[e.event_type] || ART['기타 특전']}</svg></span>`; };
+const face = e => { const a = team(e.artist); return `<span class="face" style="--c:${esc(a.color)};--ci:${esc(a.ink)}"><span class="mark" aria-hidden="true">${esc(a.mark || a.name.slice(0, 1))}</span><span class="t${a.name.length > 5 ? ' lg' : ''}">${esc(a.name)}</span><svg viewBox="22 24 90 92" aria-hidden="true">${ART[e.event_type] || ART['기타 특전']}</svg></span>`; };
 const dtext = (t, sm) => t ? `<span class="d ${sm ? 'sm' : ''}">${t}</span>` : '';
 const dbadge = e => dtext(dday(e), isOpen(e) && !e.end_at);
 const inkOf = e => `style="--ci:${esc(team(e.artist).ink)}"`;
@@ -107,7 +107,7 @@ function drawList() {
   $('#f-sum').textContent = (filt.status === 'open' ? `진행 중 ${n}건.` : filt.status === 'closed' ? `마감 ${m}건.` : `진행 중 ${n}건, 마감 ${m}건.`);
   const sec = (t, l) => l.length ? `<section><h2>${t} <small>${l.length}건</small></h2><ul class="binder">${l.map(card).join('')}</ul></section>` : '';
   $('#list').innerHTML = (list.length ? sec('마감 임박', list.filter(soon)) + sec('상시·소진 시까지', list.filter(e => isOpen(e) && !soon(e))) + sec('마감된 이벤트', list.filter(e => !isOpen(e)))
-    : `<div class="empty"><p><b>조건에 맞는 이벤트가 없어요</b></p>${cards.length ? `<p class="sub">${filt.status === 'open' ? '마감된' : '진행 중인'} 이벤트에는 ${cards.length}건 있어요.</p>` : ''}<div class="row">${cards.length ? '<button id="f-all">모두 보기</button>' : ''}<button id="f-reset">검색과 필터 초기화</button></div></div>`)
+    : `<div class="empty"><p><b>조건에 맞는 이벤트가 없어요</b></p>${cards.length ? `<p class="sub">${filt.status === 'open' ? '마감된' : '진행 중인'} 이벤트에는 ${cards.length}건 있어요.</p>` : filt.team && !events().some(e => e.artist === filt.team) ? `<p class="sub">공식 페이지에서 확인된 ${esc(team(filt.team).name)} 이벤트가 아직 없어요. 나오면 바로 올릴게요.</p>` : ''}<div class="row">${cards.length ? '<button id="f-all">모두 보기</button>' : ''}<button id="f-reset">검색과 필터 초기화</button></div></div>`)
     + (cand.length ? `<section class="sheet cand" id="cand"><h2>제외 후보 <small>${cand.length}건</small></h2><p class="sub">최종 보상이 포토카드인지 애매해서 이벤트 목록과 건수에서 뺀 항목이에요.</p>${cand.map(e => `<a href="#e-${esc(e.id)}"><b>${esc(team(e.artist).name)} ${esc(e.title_version)}</b><small>${esc(e.store)}${e.end_at ? `, ${esc(day(e.end_at))} 마감` : ''}</small><span>${esc(e.exclude_reason)}</span></a>`).join('')}</section>` : '');
 }
 
