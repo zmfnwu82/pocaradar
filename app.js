@@ -37,7 +37,7 @@ const isOpen = e => {
   return e.end_at.length > 10 ? kstNow().toISOString().slice(0, 16) <= e.end_at.slice(0, 16) : today() <= e.end_at;
 };
 // 날짜가 없으면 "소진 시 종료"인 것만 표시하고 나머지는 비워 둡니다
-const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진|품절/.test(e.end_label || '') ? '소진 시' : '') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
+const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진/.test(e.end_label || '') ? '소진 시' : /품절/.test(e.end_label || '') ? '품절 시' : '') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
 const SOON = 7;                         // 마감 임박: 오늘부터 7일 안
 const soon = e => isOpen(e) && !!e.end_at && days(today(), e.end_at) <= SOON;
 // 종료일도 "소진 시" 안내도 없는 이벤트
@@ -83,7 +83,7 @@ const card = e => {
   // 날짜가 있으면 D-day, 모든 판매처가 소진 시 종료면 "소진 시"를 붙입니다. 종료 조건이 판매처마다 다르면 따로 알려줍니다
   const b = !open || e.end_at || g.every(x => dday(x)) ? dbadge(e) : '', mixed = open && new Set(g.map(x => x.end_at?.replace(/^(.{10})$/, '$1T23:59') || (noEnd(x) ? '' : '소진'))).size > 1;
   const tag = !open ? '' : `${g.every(noEnd) ? '<span class="noend">종료일 미안내</span>' : ''}${mixed ? '<span class="noend">판매처별 상태 다름</span>' : ''}`;
-  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(tag && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
+  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : ''}${open && !e.end_at && /품절/.test(e.end_label || '') ? `<span>${esc(e.end_label)}</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(tag && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
 
 // ---------- 화면 ① 홈 ----------
