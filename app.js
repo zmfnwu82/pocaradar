@@ -37,11 +37,11 @@ const isOpen = e => {
   return e.end_at.length > 10 ? kstNow().toISOString().slice(0, 16) <= e.end_at.slice(0, 16) : today() <= e.end_at;
 };
 // 날짜가 없으면 "소진 시 종료"인 것만 표시하고 나머지는 비워 둡니다
-const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진/.test(e.end_label || '') ? '소진 시' : '') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
+const dday = e => !isOpen(e) ? '마감' : !e.end_at ? (/소진|품절/.test(e.end_label || '') ? '소진 시' : '') : (n => n ? 'D-' + n : '오늘')(days(today(), e.end_at));
 const SOON = 7;                         // 마감 임박: 오늘부터 7일 안
 const soon = e => isOpen(e) && !!e.end_at && days(today(), e.end_at) <= SOON;
 // 종료일도 "소진 시" 안내도 없는 이벤트
-const noEnd = e => isOpen(e) && !e.end_at && !/소진/.test(e.end_label || '');
+const noEnd = e => isOpen(e) && !e.end_at && !/소진|품절/.test(e.end_label || '');
 // 확인 필요: 판매 여부를 다시 봐야 하는 이벤트. 종료일이 없으면 마지막 확인 후 30일이 지났을 때 자동으로 들어갑니다
 const STALE = 30;
 const stale = e => isOpen(e) && (!!e.check_reason || !e.end_at && !!e.last_verified_at && days(e.last_verified_at.slice(0, 10), today()) > STALE);
@@ -49,9 +49,9 @@ const staleWhy = e => e.check_reason || `마지막 확인(${day(e.last_verified_
 const urgent = e => isOpen(e) && e.end_at && days(today(), e.end_at) <= 1;
 const order = (a, b) => isOpen(b) - isOpen(a) || (isOpen(a) ? (a.end_at || '9999').localeCompare(b.end_at || '9999') : (b.end_at || b.announce_at || '').localeCompare(a.end_at || a.announce_at || ''));
 const price = e => e.unit_price_krw === 0 ? '무료' : e.price_label || (e.unit_price_krw ? won(e.unit_price_krw) : '');
-// 확인된 원화 금액이거나 "매장별로 다름" 같은 안내 문구면 그대로, 그 밖의 금액 표기는 미확인으로 봅니다
+// price_currency가 있으면 확인된 외화 가격입니다. 확인된 원화 금액이거나 "매장별로 다름" 같은 안내 문구면 그대로, 그 밖의 금액 표기는 미확인으로 봅니다
 const hasNum = t => /(^|[^가-힣A-Za-z\d])\d/.test(t);   // "폴드8" 같은 제품 이름 속 숫자는 금액으로 보지 않음
-const priceOk = e => e.unit_price_krw != null || !!e.price_label && !/미확인/.test(e.price_label) && (!hasNum(e.price_label) || /\d\s*원/.test(e.price_label) && !/[$¥€]/.test(e.price_label));
+const priceOk = e => e.unit_price_krw != null || !!e.price_currency && !!e.price_label || !!e.price_label && !/미확인/.test(e.price_label) && (!hasNum(e.price_label) || /\d\s*원/.test(e.price_label) && !/[$¥€]/.test(e.price_label));
 const askPrice = '<span class="ask">가격 확인 필요</span>';
 const deadline = e => e.end_at ? day(e.end_at) + (e.end_at.length > 10 ? '' : ', 시각 미확인') : e.end_label || '';
 
@@ -165,7 +165,7 @@ function detail(id) {
   ${e.warn_note ? `<div class="alert"><b>구매 전 확인</b><br>${esc(e.warn_note)}</div>` : ''}
   <div class="row">${buy ? `<a class="btn pri" href="${esc(buy)}" target="_blank" rel="noopener">구매처 열기</a>` : ''}${src && src !== buy ? `<a class="btn ${buy ? '' : 'pri'}" href="${esc(src)}" target="_blank" rel="noopener">${esc(e.source_label || '공식 안내 열기')}</a>` : !buy && a.x ? `<a class="btn" href="https://x.com/${esc(a.x)}" target="_blank" rel="noopener">${esc(a.name)} 공식 X 열기</a>` : ''}</div>
   ${src || buy ? '' : '<p class="sub">이 이벤트의 원문 링크는 아직 등록되지 않았어요.</p>'}
-  ${many ? `<section class="sheet"><h2>판매처 ${g.length}곳 비교</h2><p><b>${!known ? '가격을 확인하지 못한 판매처가 있어요.' : Math.max(...ps) === low ? `가격은 모두 ${won(low)}으로 같아요.` : `가격 차이는 최대 ${won(Math.max(...ps) - low)}이에요.`}</b></p>${D.groups?.[e.group]?.perk_note ? `<p>${esc(D.groups[e.group].perk_note)}</p>` : ''}
+  ${many ? `<section class="sheet"><h2>판매처 ${g.length}곳 비교</h2><p><b>${!known ? g.every(priceOk) ? '외화로 파는 판매처가 있어 가격 차이는 계산하지 않았어요.' : '가격을 확인하지 못한 판매처가 있어요.' : Math.max(...ps) === low ? `가격은 모두 ${won(low)}으로 같아요.` : `가격 차이는 최대 ${won(Math.max(...ps) - low)}이에요.`}</b></p>${D.groups?.[e.group]?.perk_note ? `<p>${esc(D.groups[e.group].perk_note)}</p>` : ''}
   <div class="shops">${g.map(x => { const u = safeUrl(x.buy_url) || safeUrl(x.source_url); return `<div class="shop"><p><b>${esc(x.store)}</b> ${priceOk(x) ? `<b>${esc(price(x))}</b>${known && x.unit_price_krw > low ? ` <small>+${won(x.unit_price_krw - low)}</small>` : ''}` : askPrice}</p>${x.seller_tips?.length ? `<ul class="tips">${x.seller_tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
   <p>특전: ${val(x.perk_summary)}</p><p class="sub">종료: ${esc(deadline(x)) || '미확인'}<br>배송: ${x.default_ship_info ? esc(x.default_ship_info) : '미확인'}</p>
   <div class="row">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.store)} 열기</a>` : ''}${x.id === e.id ? '<span class="now">지금 보는 판매처</span>' : `<a class="btn" href="#e-${esc(x.id)}">이 판매처로 기록</a>`}</div></div>`; }).join('')}</div></section>` : ''}
@@ -190,7 +190,7 @@ function detail(id) {
   saver.then(s => { const b = $(s ? '#r-ics' : '#r-noics'); if (b) b.hidden = false; });
 }
 const qty = r => Math.max(1, Math.min(999, parseInt(r.qty) || 1));
-const sumText = e => e.unit_price_krw == null ? '원화 금액이 확인되지 않아 합계에서 빠져요.' : `${won(e.unit_price_krw)} × ${qty(rec(e.id))} = ${won(e.unit_price_krw * qty(rec(e.id)))} (배송비 제외)`;
+const sumText = e => e.unit_price_krw == null ? e.price_currency ? '외화 가격이라 합계에서 빠져요.' : '원화 금액이 확인되지 않아 합계에서 빠져요.' : `${won(e.unit_price_krw)} × ${qty(rec(e.id))} = ${won(e.unit_price_krw * qty(rec(e.id)))} (배송비 제외)`;
 
 // ---------- 화면 ③ 체크리스트 ----------
 // 여러 개를 골라 한 번에 옮깁니다. 단계: buy(살 것) → ship(배송 대기) → got(받음)
