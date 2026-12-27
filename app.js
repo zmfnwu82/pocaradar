@@ -179,7 +179,7 @@ function detail(id) {
   <p class="sub" id="r-sum">${sumText(e)}</p></section></div>
   <div><section class="sheet"><h2>이벤트 정보</h2><dl>
   <dt>기간</dt><dd>${e.start_at || e.end_at ? `${e.start_at ? day(e.start_at) : '시작일 미확인'} ~ ${esc(deadline(e)) || '미확인'}` : val(e.end_label)}</dd>
-  ${e.announce_at ? `<dt>당첨 발표일</dt><dd>${day(e.announce_at)}</dd>` : ''}
+  ${e.announce_at ? `<dt>당첨 발표일</dt><dd>${day(e.announce_at)}${e.announce_after ? ' 이후' : ''}</dd>` : ''}
   ${e.event_at ? `<dt>행사 일시</dt><dd>${day(e.event_at)}</dd>` : ''}
   <dt>가격</dt><dd>${priceOk(e) ? esc(price(e)) : `${askPrice}<p class="sub">${e.price_note ? esc(e.price_note) : src || buy ? `<a href="${esc(src || buy)}" target="_blank" rel="noopener">${src ? '공식 공지' : '구매처'}</a>에서 가격을 확인하세요.` : '판매처에서 가격을 확인하세요.'}</p>`}</dd><dt>특전</dt><dd>${e.perk_summary ? esc(e.perk_summary) : '<span class="ask">보상 확인 필요</span>'}</dd>
   <dt>증정 방식</dt><dd>${val(e.winner_method)}</dd><dt>세트 중복</dt><dd>${e.no_duplicate == null ? '<span class="ask">확인 필요</span><p class="sub">판매처 안내에 중복 여부가 없어요.</p>' : e.no_duplicate === 'na' ? '해당 없음' : e.no_duplicate ? '세트 구매 시 중복 없음' : '중복될 수 있음'}</dd>
