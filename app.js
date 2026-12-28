@@ -83,9 +83,9 @@ const perkLine = e => e.photo_short ? `<span class="perk">${esc(e.photo_short)}<
 const card = e => {
   const g = sellers(e), many = g.length > 1, on = g.some(kept), open = isOpen(e), to = g.find(kept) || g[0];
   const ps = g.map(x => x.unit_price_krw), vary = many && ps.some(p => p !== ps[0]), warn = many ? D.groups?.[e.group]?.warn_short : e.warn_short;
-  // 날짜가 있으면 D-day, 모든 판매처가 소진 시 종료면 "소진 시"를 붙입니다. 종료 조건이 판매처마다 다르면 따로 알려줍니다
-  const b = !open || e.end_at || g.every(x => dday(x)) ? dbadge(e) : '', mixed = open && new Set(g.map(x => x.end_at?.replace(/^(.{10})$/, '$1T23:59') || (noEnd(x) ? '' : '소진'))).size > 1;
-  const wait = g.every(early), tag = !open ? '' : `${wait ? '<span class="noend early">시작 전</span>' : ''}${g.every(noEnd) ? '<span class="noend">종료일 미안내</span>' : ''}${mixed ? '<span class="noend">판매처별 상태 다름</span>' : ''}`;
+  // 날짜가 있으면 D-day, 모든 판매처가 소진 시 종료면 "소진 시"를 붙입니다. 종료 조건이 판매처마다 다르면 "판매처별 상이"를, 날짜가 없을 때는 배지 자리에 붙입니다
+  const mixed = open && new Set(g.map(x => x.end_at?.replace(/^(.{10})$/, '$1T23:59') || (noEnd(x) ? '' : '소진'))).size > 1, dated = !open || e.end_at || g.every(x => dday(x)), b = dated ? dbadge(e) : mixed ? '<span class="d sm mix">판매처별 상이</span>' : '';
+  const wait = g.every(early), tag = !open ? '' : `${wait ? '<span class="noend early">시작 전</span>' : ''}${g.every(noEnd) ? '<span class="noend">종료일 미안내</span>' : ''}${mixed && dated ? '<span class="noend">판매처별 상이</span>' : ''}`;
   return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${wait ? `<span>${esc(from(g[0]))}</span>` : ''}${open && e.end_at && !soon(e) ? `<span>${esc(day(e.end_at))} 마감</span>` : ''}${open && !e.end_at && /품절/.test(e.end_label || '') ? `<span>${esc(e.end_label)}</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(tag && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
 
