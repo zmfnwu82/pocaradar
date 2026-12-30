@@ -25,7 +25,7 @@ const withShort = e => {
   const b = D.events.find(x => x.id === e.id), o = { ...e };
   if (!('warn_short' in e)) o.warn_short = b && b.warn_note === e.warn_note ? b.warn_short : null;
   if (!('photo_short' in e)) o.photo_short = b && b.perk_summary === e.perk_summary ? b.photo_short : null;
-  for (const k of ['exclude_reason', 'check_reason', 'group', 'source_label']) if (b?.[k] && !(k in e)) o[k] = b[k];
+  for (const k of ['exclude_reason', 'check_reason', 'group', 'source_label', 'show_period']) if (b?.[k] && !(k in e)) o[k] = b[k];
   return o;
 };
 const events = () => { const m = new Map(D.events.map(e => [e.id, e])); if (manage) for (const e of Object.values(edits)) m.set(e.id, withShort(e)); return [...m.values()]; };
@@ -86,7 +86,7 @@ const card = e => {
   // 날짜가 있으면 D-day, 모든 판매처가 소진 시 종료면 "소진 시"를 붙입니다. 종료 조건이 판매처마다 다르면 "판매처별 상이"를, 날짜가 없을 때는 배지 자리에 붙입니다. 모두 종료일 안내가 없으면 그 자리에 "종료일 미안내"를 붙입니다
   const mixed = open && new Set(g.map(x => x.end_at?.replace(/^(.{10})$/, '$1T23:59') || (noEnd(x) ? '' : '소진'))).size > 1, dated = !open || e.end_at || g.every(x => dday(x)), b = dated ? dbadge(e) : mixed ? '<span class="d sm mix">판매처별 상이</span>' : '<span class="d sm mix">종료일 미안내</span>';
   const wait = g.every(early), tag = !open ? '' : `${wait ? '<span class="noend early">시작 전</span>' : ''}${mixed && dated ? '<span class="noend">판매처별 상이</span>' : ''}`;
-  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${wait ? `<span>${esc(from(g[0]))}</span>` : ''}${open && e.end_at ? `<span>${esc(soon(e) && e.end_at.length === 10 ? deadline(e) : day(e.end_at) + ' 마감')}</span>` : ''}${open && !e.end_at && /품절/.test(e.end_label || '') ? `<span>${esc(e.end_label)}</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(g.every(noEnd) && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
+  return `<li class="slot ${open ? '' : 'off'}"><a class="load" href="#e-${esc(to.id)}">${face(e)}<span class="cap"><b>${esc(e.title_version)}</b><span>${esc(e.event_type)}, ${many ? `판매처 ${g.length}곳` : esc(e.store)}</span>${perkLine(e)}${priceOk(g[0]) ? `<span class="won">${esc(price(g[0]))}${vary ? '부터' : ''}</span>` : askPrice}${wait ? `<span>${esc(from(g[0]))}</span>` : ''}${open && e.end_at ? `<span>${esc(e.show_period && e.start_at ? `${day(e.start_at)} ~ ${soon(e) ? deadline(e) : day(e.end_at)}` : soon(e) && e.end_at.length === 10 ? deadline(e) : day(e.end_at) + ' 마감')}</span>` : ''}${open && !e.end_at && /품절/.test(e.end_label || '') ? `<span>${esc(e.end_label)}</span>` : ''}${tag}${g.every(stale) ? `<span class="warn">${esc(staleWhy(e))}</span>` : ''}${warn && !(g.every(noEnd) && /^(특전 )?종료일 안내 없음$/.test(warn)) ? `<span class="warn">${esc(warn)}</span>` : ''}</span></a><div class="head" ${inkOf(e)}>${b}${open ? `<button class="keep" data-keep="${esc(to.id)}" aria-pressed="${on}" aria-label="${esc(e.title_version)} 체크리스트에 담기">${on ? '담음' : '담기'}</button>` : ''}</div></li>`;
 };
 
 // ---------- 화면 ① 홈 ----------
