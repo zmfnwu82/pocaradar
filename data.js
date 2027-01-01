@@ -1,7 +1,7 @@
 // 포카레이더 이벤트 데이터. 모르는 값은 null로 두면 화면에 "미확인"으로 표시됩니다.
 // 형식 설명은 README.md를 보세요.
 window.POCA = {
-  updated_at: "2027-01-01T14:26",   // 마지막 확인 시각(한국 시간). 날짜만 적어도 됩니다
+  updated_at: "2027-01-01T15:49",   // 마지막 확인 시각(한국 시간). 날짜만 적어도 됩니다
   artists: [
     { id: "rescene", gender: "girl", mark: "RE", name: "리센느", en: "RESCENE", color: "#e8334a", ink: "#fff", x: "RESCENEofficial", kind: "공식 X가 판매처 공지를 직접 RT", note: "스타스테이션·뮤직앤드라마 같은 중소 판매처 공지까지 공식 X에 모입니다. Mnet Plus도 함께 확인합니다.", also: ["Mnet Plus"] },
     { id: "triples", gender: "girl", mark: "tS", name: "트리플에스", en: "tripleS", color: "#5636d6", ink: "#fff", x: "triplescosmos", kind: "판매처가 직접 공지", note: "공식 X에는 특전 공지가 거의 없습니다. 헬로라이브·에버라인·위드뮤·점프업을 직접 봐야 합니다.", also: ["Cosmo"] },
